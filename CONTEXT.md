@@ -79,6 +79,14 @@ _Avoid_: try-it state, pending frame (a pending frame is just the photograph bei
 **Report**:
 In a game, opening the **visit photo** to mark where the visit's darts really landed, which corrects the score and saves a labelled photograph.
 
+**Contribution**:
+Labelled photographs a player sends in one go to train the tip model, under one ID and the consent it was sent with. A send too big for one becomes several contributions.
+_Avoid_: donation, upload, submission, dataset
+
+**Contributor**:
+The player who sent a **contribution**, known to treblewise only by its ID.
+_Avoid_: contributor in the `CONTRIBUTING.md` sense (someone who changes the code)
+
 ### Playing
 
 **Lobby session**:
@@ -93,6 +101,7 @@ _Avoid_: session on its own (a **marking session** is something else), pairing (
 - In the **capture lab**, the **marking session** owns the **board watcher**: it hands it each settle, opens or holds the photograph, and keeps it told of saves, undos and "Board cleared".
 - In a game, the **game visit** owns the **board watcher** the same way.
 - Reading a photograph yields at most one **proposal**, never one that a dart in the board claims.
+- A **contribution** is made of labelled photographs from the **capture lab** and from **reports**. Once it has arrived, its photographs are deleted from the device.
 - A **lobby session** survives a reload of the tab, as solo or paired; the connection to the phone does not, so a reload knows it was paired and that the phone is gone.
 
 ## Example dialogue
@@ -106,4 +115,5 @@ _Avoid_: session on its own (a **marking session** is something else), pairing (
 ## Flagged ambiguities
 
 - "previous photo" means the last settle in a game and the **visit photo** in the capture lab. Unifying them on the visit photo was tried and undone before release: the game's rule had been proven in play.
+- "contribution" means a send of labelled photographs in the app and its docs, and a change to the code in `CONTRIBUTING.md`. Resolved: **contribution** is the photographs; the code meaning stays only in `CONTRIBUTING.md`.
 - "carried darts" (capture lab) and "the visit's darts" (game) are the same thing. Resolved: **darts in the board**.
