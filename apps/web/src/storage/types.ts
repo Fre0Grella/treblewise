@@ -148,6 +148,8 @@ export interface Settings {
    * storage/db.ts sets it when the database opens; nothing else reads it.
    */
   profilesSeeded: boolean;
+  /** Contributions sent from this device, newest last: their IDs are what a withdrawal quotes. */
+  contributions: { id: string; at: string; photos: number }[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -162,4 +164,5 @@ export const DEFAULT_SETTINGS: Settings = {
   calibration: null,
   exposure: null,
   profilesSeeded: false,
+  contributions: [],
 };

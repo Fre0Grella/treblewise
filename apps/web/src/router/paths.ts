@@ -19,6 +19,7 @@ export const PATHS = {
   review: '/review',
   photo: '/review/:id',
   camera: '/camera',
+  contribute: '/contribute',
   pair: '/pair',
   pairLaptop: '/pair/laptop',
   pairPhone: '/pair/phone',

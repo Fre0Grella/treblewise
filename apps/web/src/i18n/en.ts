@@ -460,8 +460,8 @@ export const en = {
   // (issue #31). Change the date when the words change.
   privacy: {
     title: 'Privacy',
-    lead: 'What treblewise keeps, where, and how to delete it. In short: everything stays on your device.',
-    updated: 'Last updated 10 October 2026.',
+    lead: 'What treblewise keeps, where, and how to delete it. In short: everything stays on your device, unless you choose to contribute photographs.',
+    updated: 'Last updated 9 December 2026.',
     sections: [
       {
         title: 'What is stored',
@@ -478,7 +478,7 @@ export const en = {
       {
         title: 'Where',
         body: [
-          'Only in this browser, on this device. Nothing is sent to the developer or to anyone else: there is no account, no analytics, no advertising and no cookie.',
+          'Only in this browser, on this device. Nothing is sent to the developer or to anyone else unless you contribute photographs (below): there is no account, no analytics, no advertising and no cookie.',
           'The app is served by GitHub Pages. Like any web host, GitHub receives the usual details of each request (your IP address, your browser, the file asked for) when the app loads. The developer does not receive them.',
         ],
       },
@@ -510,13 +510,52 @@ export const en = {
       {
         title: 'Contributions',
         body: [
-          'treblewise collects nothing from its players. If a way to share photographs with the project is ever added, this page will say what is sent, to whom, and how to take it back, before that ships.',
+          'In the camera setup you can choose to send your labelled photographs to the developer, Marco Galeri, to train the autoscorer. Nothing is sent until you agree to the terms shown there, and then only the square around the board in each photograph, with your marks: no name, no account, no location.',
+          "Sending goes through Cloudflare: Turnstile checks that a person is sending (Cloudflare sees the usual details of your browser to do so), and the photographs wait in Cloudflare R2, in the EU, until the developer collects them, at most 30 days. They are then kept on the developer's own computer for as long as they are used for training, and reviewed once a year. The photographs are never published; models trained on them are.",
+          'Each send gets an ID, listed on the contribute screen in this browser. To have a contribution deleted, email its ID. The next model is trained without it; a model already published cannot unlearn it.',
         ],
       },
     ],
     contactTitle: 'Contact',
-    contact: 'Questions or requests go to the maintainer:',
-    contactLink: 'FreoGrella on GitHub',
+    contact: 'Questions or requests, including deleting a contribution, go to the maintainer, Marco Galeri:',
+    contactLink: 'freogrella@gmail.com',
+  },
+  contribute: {
+    title: 'Contribute your photos',
+    lead: 'Send your labelled photographs so the autoscorer learns more boards, cameras and rooms.',
+    open: 'Contribute photos',
+    none: 'There are no labelled photographs to send. Mark some throws in the camera setup first.',
+    count: '{n} labelled photographs are ready to send.',
+    termsTitle: 'What you agree to',
+    terms: [
+      'They go to Marco Galeri, who makes treblewise (freogrella@gmail.com).',
+      "They are used to train the autoscorer's model, which is published with the app.",
+      'What is sent: the square around the board in each photograph, with your marks. Nothing else: no name, no account, no location.',
+      "They wait on Cloudflare's servers in the EU until collected, at most 30 days, then stay on the developer's own computer for as long as they are used for training, reviewed once a year. Photographs that fail the checks are deleted.",
+      'You allow them to be used to train models, and those models to be published. The photographs themselves are never published.',
+      "To withdraw, email the ID shown after sending. Your photographs are deleted and the next model is trained without them; a model already published can't unlearn them.",
+      'Once they have arrived, they are deleted from this device.',
+    ],
+    agree: 'I agree to send these photographs on these terms.',
+    adult: 'I am 18 or older.',
+    previewTitle: 'What is sent',
+    previewHint: 'Only the square around the board, as shown. To leave a photograph out, delete it in the review first.',
+    send: 'Send',
+    sending: 'Sending part {part}…',
+    preparing: 'Getting ready to send…',
+    done: 'Thank you. Your photographs arrived, and were removed from this device.',
+    partly: '{n} of the parts arrived, and those photographs were removed from this device. The rest are still here.',
+    stopped: {
+      full: 'The inbox is full for today. Nothing was lost: try again tomorrow.',
+      busy: 'Too many sends from your connection. Wait a minute and try again.',
+      robot: 'The check that a person is sending failed. Try again.',
+      offline: "Couldn't reach the inbox. Try again later, or save the photographs as a zip.",
+      other: 'Something went wrong (error {status}). Nothing was lost: try again, or save the photographs as a zip.',
+    },
+    saveInstead: 'Save them as a zip instead',
+    pastTitle: 'Sent from this device',
+    pastHint: 'To withdraw a contribution, email its ID to freogrella@gmail.com.',
+    pastLine: '{id} · {date} · {photos} photographs',
   },
   terms: {
     title: 'Terms',

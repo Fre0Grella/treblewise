@@ -11,7 +11,7 @@ describe('the privacy page', () => {
       expect(screen.getByRole('heading', { name: heading })).toBeDefined();
     }
     expect(screen.getByText(/nothing is sent to the developer/i)).toBeDefined();
-    expect(screen.getByRole('link', { name: /freogrella on github/i }).getAttribute('href')).toBe('https://github.com/Fre0Grella');
+    expect(screen.getByRole('link', { name: 'freogrella@gmail.com' }).getAttribute('href')).toBe('mailto:freogrella@gmail.com');
   });
 
   it('is reached from the footer only, and Back returns to the page it was opened from', async () => {

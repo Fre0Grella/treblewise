@@ -28,7 +28,7 @@ const back = useReturn();
       <h2>{{ t.privacy.contactTitle }}</h2>
       <p>
         {{ t.privacy.contact }}
-        <a href="https://github.com/Fre0Grella" target="_blank" rel="noreferrer">{{ t.privacy.contactLink }}</a>
+        <a :href="`mailto:${t.privacy.contactLink}`">{{ t.privacy.contactLink }}</a>
       </p>
     </section>
   </ScreenShell>

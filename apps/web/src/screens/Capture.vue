@@ -687,6 +687,7 @@ const storageLine = computed(() => {
                 {{ stats.total === 0 ? t.capture.exportEmpty : t.capture.export }}
               </button>
               <button type="button" class="btn-sm" :disabled="stats.total === 0" @click="router.push(PATHS.review)">{{ t.review.open }}</button>
+              <button type="button" class="btn-sm" :disabled="stats.labelled === 0" @click="router.push(PATHS.contribute)">{{ t.contribute.open }}</button>
               <button type="button" :class="['btn-sm', confirmDelete ? 'btn-danger-solid' : 'btn-danger']" :disabled="stats.total === 0" @click="deleteAll">
                 {{ confirmDelete ? t.capture.deleteAllConfirm : t.capture.deleteAll }}
               </button>

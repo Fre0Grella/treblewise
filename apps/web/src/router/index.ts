@@ -25,6 +25,7 @@ const SCREENS: Record<RouteName, () => Promise<unknown>> = {
   pair: () => import('../screens/pair/PairRole.vue'),
   pairLaptop: () => import('../screens/pair/PairLaptop.vue'),
   pairPhone: () => import('../screens/pair/PairPhone.vue'),
+  contribute: () => import('../screens/Contribute.vue'),
   privacy: () => import('../screens/Privacy.vue'),
   terms: () => import('../screens/Terms.vue'),
 };

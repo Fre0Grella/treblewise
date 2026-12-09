@@ -141,8 +141,11 @@ interface ExportedFrame {
 }
 
 /** A zip of the labelled frames, in the format the training scripts read. */
-export async function exportFrames(frames: readonly CapturedFrame[]): Promise<Blob> {
-  const entries: { name: string; data: Uint8Array }[] = [];
+export async function exportFrames(
+  frames: readonly CapturedFrame[],
+  extra: readonly { name: string; data: Uint8Array }[] = [],
+): Promise<Blob> {
+  const entries: { name: string; data: Uint8Array }[] = [...extra];
   const manifest: ExportedFrame[] = [];
 
   for (const frame of frames) {
