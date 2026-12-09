@@ -59,6 +59,15 @@ def _read_labels(path: Path) -> tuple[dict, str]:
         return json.loads(z.read("labels.json")), f"{path}::"
 
 
+def _contribution_id(path: Path) -> str | None:
+    """The ID in a contribution's consent.json; None for the capture lab's own exports."""
+    if path.is_dir():
+        consent = path / "consent.json"
+        return json.loads(consent.read_text(encoding="utf-8"))["id"] if consent.exists() else None
+    with zipfile.ZipFile(path) as z:
+        return json.loads(z.read("consent.json"))["id"] if "consent.json" in z.namelist() else None
+
+
 def _image_path(base: str, file: str) -> str:
     return base + file if base.endswith("::") else str(Path(base) / file)
 
@@ -105,6 +114,9 @@ def load_export(path: str | Path, tolerance_mm: float = 0.05) -> tuple[list[Samp
 
     report = LoadReport(frames=len(labels["frames"]))
     groups = _visit_groups(labels["frames"])
+    # A contribution goes to train, val or test whole: its photographs are one
+    # board and camera, so splitting it would test on what was trained on.
+    contribution = _contribution_id(path)
     samples: list[Sample] = []
 
     for frame in labels["frames"]:
@@ -152,7 +164,7 @@ def load_export(path: str | Path, tolerance_mm: float = 0.05) -> tuple[list[Samp
             Sample(
                 key=f"oche:{frame['id']}",
                 source="oche",
-                group=groups[frame["id"]],
+                group=f"contrib:{contribution}" if contribution else groups[frame["id"]],
                 image_path=_image_path(base, frame["file"]),
                 image_to_board=to_board,
                 calib_image=calib_image,

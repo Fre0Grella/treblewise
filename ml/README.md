@@ -142,6 +142,35 @@ exports, and with `-Publish` uploads the draft release. The two steps that
 touch the public repository are then yours: commit and push the model card,
 and `gh workflow run model-release.yml -f name=<name>`.
 
+## Contributed photographs
+
+Players can send their labelled photographs from the app
+(`docs/design/photo-contributions.md`). They wait in R2, behind the
+contributions Worker (`apps/contributions`), until this machine collects them:
+
+```sh
+# Once, on the home server (Linux): this repository, the setup above, and the
+# Worker's ADMIN_TOKEN in a file only you can read, never in the repository.
+git clone https://github.com/Fre0Grella/treblewise && cd treblewise/ml
+mkdir -p ~/.config/treblewise && install -m 600 /dev/null ~/.config/treblewise/contrib.env
+echo 'TREBLEWISE_CONTRIB_TOKEN=...' > ~/.config/treblewise/contrib.env
+
+# Whenever you like (a timer comes later, once contributions come in):
+git pull
+set -a; . ~/.config/treblewise/contrib.env; set +a
+.venv/bin/python -m treblewise_ml.collect
+```
+
+Each contribution waiting is downloaded, checked like any export, filed in
+`data/contrib/accepted/` or `data/contrib/rejected/` (with a `.reason.txt`),
+and then deleted from R2. Look at the rejected ones, then delete them: the
+consent screen promises it. Train on the accepted ones as on your own exports,
+`--oche "data/contrib/accepted/*.zip"`: each contribution is one group for the
+split, so about one in five is held out and the card reports boards that
+aren't yours. A withdrawal is an email with the ID: delete
+`data/contrib/*/<id>.zip`, or, if it hasn't been collected yet,
+`curl -X DELETE -H "authorization: Bearer $TREBLEWISE_CONTRIB_TOKEN" <worker>/admin/contributions/<id>`.
+
 ## Version 1: DeepDarts only
 
 The first model is trained on DeepDarts alone, before there are enough clean
