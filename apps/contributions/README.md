@@ -20,7 +20,6 @@ Made once, already done:
 ```sh
 wrangler d1 create treblewise-contributions --location weur
 wrangler r2 bucket create treblewise-contributions --jurisdiction eu
-wrangler r2 bucket lifecycle add treblewise-contributions --jurisdiction eu --name expire-30d --expire-days 30
 wrangler turnstile widget create treblewise-contributions --domain fre0grella.github.io --mode managed
 wrangler secret put TURNSTILE_SECRET   # the widget's secret
 wrangler secret put ADMIN_TOKEN        # the home server's token (ml/README.md)

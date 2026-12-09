@@ -511,7 +511,7 @@ export const en = {
         title: 'Contributions',
         body: [
           'In the camera setup you can choose to send your labelled photographs to the developer, Marco Galeri, to train the autoscorer. Nothing is sent until you agree to the terms shown there, and then only the square around the board in each photograph, with your marks: no name, no account, no location.',
-          "Sending goes through Cloudflare: Turnstile checks that a person is sending (Cloudflare sees the usual details of your browser to do so), and the photographs wait in Cloudflare R2, in the EU, until the developer collects them, at most 30 days. They are then kept on the developer's own computer for as long as they are used for training, and reviewed once a year. The photographs are never published; models trained on them are.",
+          "Sending goes through Cloudflare: Turnstile checks that a person is sending (Cloudflare sees the usual details of your browser to do so), and the photographs wait in Cloudflare R2, in the EU, until the developer collects them. They are then kept on the developer's own computer for as long as they are used for training, and reviewed once a year. The photographs are never published; models trained on them are.",
           'Each send gets an ID, listed on the contribute screen in this browser. To have a contribution deleted, email its ID. The next model is trained without it; a model already published cannot unlearn it.',
         ],
       },
@@ -531,7 +531,7 @@ export const en = {
       'They go to Marco Galeri, who makes treblewise (freogrella@gmail.com).',
       "They are used to train the autoscorer's model, which is published with the app.",
       'What is sent: the square around the board in each photograph, with your marks. Nothing else: no name, no account, no location.',
-      "They wait on Cloudflare's servers in the EU until collected, at most 30 days, then stay on the developer's own computer for as long as they are used for training, reviewed once a year. Photographs that fail the checks are deleted.",
+      "They wait on Cloudflare's servers in the EU until the developer collects them, then stay on the developer's own computer for as long as they are used for training, reviewed once a year. Photographs that fail the checks are deleted.",
       'You allow them to be used to train models, and those models to be published. The photographs themselves are never published.',
       "To withdraw, email the ID shown after sending. Your photographs are deleted and the next model is trained without them; a model already published can't unlearn them.",
       'Once they have arrived, they are deleted from this device.',

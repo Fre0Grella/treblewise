@@ -211,17 +211,18 @@ tomorrow. Nothing is billed.
 - `treblewise-contributions`, created with `--jurisdiction eu`, so the photos
   stay in the EU. The consent screen says so.
 - Key: `contrib/<id>.zip`.
-- Optional, and free: an R2 lifecycle rule deletes objects older than 30 days,
-  in case the home server is off for a month.
+- No lifecycle rule: contributions wait until they are collected, which may be
+  rare while few come in. The storage cap bounds the wait: once it is full,
+  uploads get 507 and players keep their photographs. (A 30-day expiry was
+  tried and removed on 2026-12-09: it would lose contributions between rare
+  collections, and leave the ledger counting objects R2 had deleted.)
 
 ### Pulling at home
 
 `python -m treblewise_ml.collect`, run by hand on the home server for now:
 
 1. `GET /admin/pending`. Only the D1 ledger is read, so nothing is spent from
-   the R2 budget. Everything waiting is pulled, however little: a minimum
-   batch would leave contributions waiting until the 30-day lifecycle rule
-   deleted them.
+   the R2 budget. Everything waiting is pulled, however little.
 2. For each pending contribution: download it, validate it with
    `capture_export.py` (marks against homography and score), then move it into
    `ml/data/contrib/accepted/` or `ml/data/contrib/rejected/` with the reason.
@@ -251,7 +252,7 @@ or GitHub runner is involved.
    - the purpose: training the tip model, which is published with the app;
    - what is sent: board-square crops and marks, nothing else;
    - where they are kept and for how long: Cloudflare R2 in the EU until
-     collected (at most 30 days), then on the maintainer's own server for as
+     collected, then on the maintainer's own server for as
      long as they are used for training, reviewed once a year. Contributions
      that fail the checks are deleted;
    - the licence: the right to train on them and to publish models trained on
