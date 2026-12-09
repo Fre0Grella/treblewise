@@ -1,0 +1,16 @@
+{
+  "name": "@treblewise/contributions",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "description": "The Worker that receives contributed photographs into R2 (docs/design/photo-contributions.md).",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "npx -y wrangler@4 dev",
+    "deploy": "npx -y wrangler@4 d1 migrations apply treblewise-contributions --remote && npx -y wrangler@4 deploy"
+  },
+  "dependencies": {
+    "@treblewise/core": "*"
+  }
+}
