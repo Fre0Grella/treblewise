@@ -152,8 +152,11 @@ contributions Worker (`apps/contributions`), until this machine collects them:
 # Once, on the home server (Linux): this repository, the setup above, and the
 # Worker's ADMIN_TOKEN in a file only you can read, never in the repository.
 git clone https://github.com/Fre0Grella/treblewise && cd treblewise/ml
-mkdir -p ~/.config/treblewise && install -m 600 /dev/null ~/.config/treblewise/contrib.env
-echo 'TREBLEWISE_CONTRIB_TOKEN=...' > ~/.config/treblewise/contrib.env
+python3 -m venv .venv
+.venv/bin/pip install numpy opencv-python-headless   # enough to collect; training needs the full setup above
+mkdir -p ~/.config/treblewise
+# Typed, not echoed, so the token stays out of the shell's history.
+read -rsp 'token: ' T && (umask 077; printf 'TREBLEWISE_CONTRIB_TOKEN=%s\n' "$T" > ~/.config/treblewise/contrib.env); unset T
 
 # Whenever you like (a timer comes later, once contributions come in):
 git pull
