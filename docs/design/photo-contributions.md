@@ -163,13 +163,14 @@ must add up to less than the allowance:
 
 | R2 per month (free) | BottleCount (`R2_BUDGET`) | Treblewise (`CONTRIB_BUDGET`) | Both, 31 days |
 | --- | --- | --- | --- |
-| 10 GB stored | 5 GB | **2 GB** | 7 GB |
+| 10 GB stored | 4 GB | **5 GB** | 9 GB |
 | 1M Class A (writes) | 500/day | **100/day** | 18,600 |
 | 10M Class B (reads) | 30,000/day | **300/day** | 939,300 |
 
 The storage cap counts what is held at any one moment. R2 bills the average
-over the month, so this errs on the safe side. The bucket is drained every
-night, so 2 GB is a ceiling it should never get near. BottleCount's README gets
+over the month, so this errs on the safe side. The bucket is emptied whenever
+the home server collects, so 5 GB is room for weeks between collections.
+(Changed on 2026-12-09 from 2 GB, with BottleCount lowered from 5 GB to 4 GB.) BottleCount's README gets
 a line saying that its budget shares the account with treblewise. Raising
 either side then means checking the other.
 

@@ -12,8 +12,11 @@
 import { CONTRIBUTION_ID, MAX_CONTRIBUTION_BYTES } from '@treblewise/core';
 
 export const CONTRIB_BUDGET = {
-  /** 2 of the account's free 10 GB; BottleCount keeps 5. Drained nightly. */
-  storageBytes: 2_000_000_000,
+  /**
+   * 5 of the account's free 10 GB; BottleCount keeps 4, so 1 GB is left for a
+   * miscount or a race. Emptied whenever the home server collects.
+   */
+  storageBytes: 5_000_000_000,
   /** Uploads (Class A): 31 days is 3,100 of the free 1M. */
   writesPerDay: 100,
   /** Downloads by the home server (Class B): 31 days is 9,300 of the free 10M. */
