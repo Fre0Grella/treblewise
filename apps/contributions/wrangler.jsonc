@@ -7,8 +7,8 @@
     {
       "binding": "DB",
       "database_name": "treblewise-contributions",
-      // From `wrangler d1 create treblewise-contributions --location weur`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Made with `wrangler d1 create treblewise-contributions --location weur`.
+      "database_id": "b617683d-cbb7-4e2f-b2eb-4748967688eb",
     },
   ],
   // Created with `--jurisdiction eu`, so the photographs stay in the EU.
