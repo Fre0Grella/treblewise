@@ -247,6 +247,9 @@ System-level decisions. Newest last.
 | 2026-12-22 | One account per person, optional; the device keeps its player list | In-person play stays quick, and each match can reach the people who played it ([design](design/accounts-and-sync.md)) | An account per household, everyone signing in at the board |
 | 2026-12-22 | Whole finished matches sync, newest copy wins | One device scores a match, and undo does not survive a merge | CRDT, merging event logs |
 | 2026-12-22 | Move to `treblewise.pages.dev`, a domain at release | Its own storage and a safe session cookie, for free | Staying on `github.io` |
+| 2026-12-22 | Online matches need paired mode, with video straight between the two computers | Seeing the friend throw is the point, and direct video is free ([design](design/remote-matches.md)) | Scores only, all video through a server, one phone at each board |
+| 2026-12-22 | Both computers hold an online match; the server passes darts on in order and stores none | Survives a drop, works without a direct path, almost nothing to store | The server holds the match, darts sent only over the direct path |
+| 2026-12-22 | The video relay has our own monthly cap, below the free 1,000 GB | Cloudflare documents no spending limit | No relay, a relay with no cap |
 
 ## 10. Risks and technical debt
 
@@ -259,6 +262,7 @@ System-level decisions. Newest last.
 | Settle thresholds are reasoned, not measured | A dart missed, or a needless photo | The capture lab shows both numbers live |
 | A dropped phone needs pairing again | An interruption in a match | Reconnecting without a new scan is not built |
 | Data lives on one device | Clearing the browser loses it | [Accounts and sync](design/accounts-and-sync.md), approved, not built |
+| Few network pairs tested for direct video | The relay may be needed more often than the 10 to 25% others publish | Test with more pairs; the cap holds either way ([remote matches](design/remote-matches.md)) |
 | Trademark search not done | The name might have to change | Before anything is sold |
 
 ## 11. Glossary
@@ -281,4 +285,5 @@ One per main module: [accounts and sync](design/accounts-and-sync.md) ·
 [camera screens](design/camera-screens.md) ·
 [game modes](design/game-modes.md) · [pairing](design/pairing.md) ·
 [photo contributions](design/photo-contributions.md) ·
+[remote matches](design/remote-matches.md) ·
 [statistics](design/statistics.md) · [voice](design/voice.md)

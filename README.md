@@ -108,6 +108,7 @@ Plans, not promises. The work itself is in the
 | [Camera screens](docs/design/camera-screens.md) | The capture lab and the match's camera badges. |
 | [Game modes](docs/design/game-modes.md) | Every game and drill, with its rules. |
 | [Pairing](docs/design/pairing.md) | Phone as camera, laptop as brain. |
+| [Remote matches](docs/design/remote-matches.md) | Approved, not built: playing a friend online with live video, the cost. |
 | [Statistics](docs/design/statistics.md) | Every stat, with its formula. |
 | [Voice](docs/design/voice.md) | The caller, and the plan for scoring by voice. |
 | [Photo contributions](docs/design/photo-contributions.md) | How labelled photos are sent and collected. |
