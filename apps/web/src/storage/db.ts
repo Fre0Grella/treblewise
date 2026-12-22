@@ -236,13 +236,13 @@ export async function deleteMatch(id: string): Promise<void> {
 }
 
 /** Most recently updated first. */
-export async function listMatches(limit = 50): Promise<StoredMatch[]> {
+export async function listMatches(): Promise<StoredMatch[]> {
   const database = await db();
   if (!database) {
-    return recentFirst([...memory.matches.values()]).slice(0, limit);
+    return recentFirst([...memory.matches.values()]);
   }
   const all = await database.getAllFromIndex('matches', 'by-updated');
-  return all.reverse().slice(0, limit);
+  return all.reverse();
 }
 
 export async function loadSettings(): Promise<Settings> {

@@ -26,7 +26,7 @@ const match = (id: string, finished: boolean): StoredMatch => ({
 
 describe('past matches', () => {
   beforeEach(async () => {
-    for (const stored of await listMatches(Number.MAX_SAFE_INTEGER)) await deleteMatch(stored.id);
+    for (const stored of await listMatches()) await deleteMatch(stored.id);
     await putMatch(match('old', true));
     await putMatch(match('open', false));
   });
@@ -47,6 +47,17 @@ describe('past matches', () => {
     await fireEvent.click(screen.getByRole('button', { name: /resume/i }));
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/game'));
     expect(useMatchesStore().match?.id).toBe('open');
+  });
+
+  it('reaches every match, fifty at a time, and tells the years apart', async () => {
+    for (let i = 0; i < 60; i++) await putMatch({ ...match(`m${i}`, true), createdAt: Date.UTC(2019, 5, 15, 12) + i, updatedAt: 3000 + i });
+    await renderAt('/history');
+    const rows = () => screen.getAllByRole('link', { name: /501 · ann v bob/i });
+    await vi.waitFor(() => expect(rows()).toHaveLength(50));
+    expect(screen.getByText(/2019/)).toBeDefined();
+    await fireEvent.click(screen.getByRole('button', { name: /older/i }));
+    expect(rows()).toHaveLength(62);
+    expect(screen.queryByRole('button', { name: /older/i })).toBeNull();
   });
 
   it('says so when the address names a match this device does not have', async () => {

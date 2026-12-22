@@ -1371,6 +1371,7 @@ export const en = {
     finished: 'finished',
     inProgress: 'in progress',
     backToList: 'All matches',
+    older: 'Show older matches',
     missing: 'This match is not on this device. Matches are kept only where they were played.',
     show: 'Show',
     all: 'All',

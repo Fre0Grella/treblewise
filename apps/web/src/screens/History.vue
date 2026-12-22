@@ -46,7 +46,9 @@ function dayLabel(time: number): string {
   start.setHours(0, 0, 0, 0);
   if (time >= start.getTime()) return t.history.today;
   if (time >= start.getTime() - DAY) return t.history.yesterday;
-  return new Date(time).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+  const date = new Date(time);
+  const year = date.getFullYear() === start.getFullYear() ? undefined : 'numeric';
+  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year });
 }
 
 const timeOf = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
@@ -62,12 +64,16 @@ function scoreOf(snapshot: GameSnapshot): string {
   return players.map((player) => leg?.remaining[player.id] ?? 0).join('–');
 }
 
+const PAGE = 50;
+const shown = ref(PAGE);
+const filtered = computed(() =>
+  matches.history.filter((match) => filter.value === 'all' || match.finished === (filter.value === 'finished')),
+);
+
 /** The list, grouped by day. */
 const groups = computed(() => {
   const out: { label: string; rows: { match: StoredMatch; score: string }[] }[] = [];
-  for (const match of matches.history) {
-    if (filter.value === 'live' && match.finished) continue;
-    if (filter.value === 'finished' && !match.finished) continue;
+  for (const match of filtered.value.slice(0, shown.value)) {
     const label = dayLabel(match.createdAt);
     let group = out.find((candidate) => candidate.label === label);
     if (!group) out.push((group = { label, rows: [] }));
@@ -175,6 +181,7 @@ async function remove(matchId: string) {
             <span class="num history-row-score">{{ score }}</span>
           </RouterLink>
         </div>
+        <button v-if="filtered.length > shown" type="button" class="btn-quiet" @click="shown += PAGE">{{ t.history.older }}</button>
       </section>
 
       <!-- The match -->

@@ -29,7 +29,7 @@ function played(id: string, createdAt: number, updatedAt: number, players: Store
 
 describe('seeding profiles from matches played before profiles existed', () => {
   beforeEach(async () => {
-    for (const match of await listMatches(Number.MAX_SAFE_INTEGER)) await deleteMatch(match.id);
+    for (const match of await listMatches()) await deleteMatch(match.id);
     for (const profile of await listProfiles()) await deleteProfile(profile.id);
   });
 

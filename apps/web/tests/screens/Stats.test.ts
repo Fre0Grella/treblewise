@@ -42,7 +42,7 @@ const renderStats = () => renderAt('/stats', () => undefined, { keepStores: true
 describe('the statistics page', () => {
   beforeEach(async () => {
     // The page reads every match ever stored, so each test starts from nothing.
-    for (const match of await listMatches(Number.MAX_SAFE_INTEGER)) await deleteMatch(match.id);
+    for (const match of await listMatches()) await deleteMatch(match.id);
     setActivePinia(createPinia());
   });
 
@@ -155,7 +155,7 @@ describe('the statistics page', () => {
 
 describe('the other games on the statistics page', () => {
   beforeEach(async () => {
-    for (const match of await listMatches(Number.MAX_SAFE_INTEGER)) await deleteMatch(match.id);
+    for (const match of await listMatches()) await deleteMatch(match.id);
     setActivePinia(createPinia());
   });
 

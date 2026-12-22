@@ -105,6 +105,21 @@ describe('the game screen', () => {
     expect(within(guest).queryByText(/[▲▼≈]/)).toBeNull();
   });
 
+  it('replays the past matches once, not at every dart', async () => {
+    let replays = 0;
+    await renderAt('/game', () => {
+      const matches = useMatchesStore();
+      const old = { id: 'old', createdAt: 0, updatedAt: 0, finished: true, config, get events() { replays++; return []; } };
+      matches.history = [old];
+      startMatch();
+    });
+    const before = replays;
+    expect(before).toBeGreaterThan(0);
+    useMatchesStore().throwDart(hit(20, 'treble'));
+    await screen.findAllByText('441');
+    expect(replays).toBe(before);
+  });
+
   it('switches between the board and the keypad with one button', async () => {
     await renderAt('/game', () => startMatch());
     expect(screen.getByRole('button', { name: '20' })).toBeDefined();

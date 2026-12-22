@@ -170,7 +170,10 @@ const leg = computed(() => snapshot.value?.legs.at(-1) ?? null);
 const legOver = computed(() => leg.value?.winnerId != null);
 
 /** Each player's usual average, from the matches before this one (issue #28). */
-const usual = computed(() => usualAverages(players.value, matches.history, matches.match?.id ?? null));
+// It replays the whole history, so it follows the match's id and setup, which a dart does not change.
+const matchId = computed(() => matches.match?.id ?? null);
+const config = computed(() => matches.match?.config);
+const usual = computed(() => (config.value ? usualAverages(sides(config.value), matches.history, matchId.value) : {}));
 
 function againstUsual(average: number | null, usualAverage: number | null) {
   if (average === null || usualAverage === null) return { color: null, note: null };

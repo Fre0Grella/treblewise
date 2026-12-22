@@ -25,7 +25,12 @@ function held(): Slice<MatchesState> {
 
 describe('the match in play', () => {
   beforeEach(async () => {
-    for (const match of await listMatches(Number.MAX_SAFE_INTEGER)) await deleteMatch(match.id);
+    for (const match of await listMatches()) await deleteMatch(match.id);
+  });
+
+  it('loads every stored match, however many', async () => {
+    for (let i = 0; i < 60; i++) await putMatch({ id: `m${i}`, createdAt: i, updatedAt: i, finished: true, events: [], config });
+    expect((await loadMatches()).history).toHaveLength(60);
   });
 
   it('starts a match, saved and folded', async () => {

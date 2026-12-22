@@ -9,7 +9,7 @@ const press = async (name: RegExp) => fireEvent.click(await screen.findByRole('b
 
 describe('starting a match', () => {
   beforeEach(async () => {
-    for (const match of await listMatches(Number.MAX_SAFE_INTEGER)) await deleteMatch(match.id);
+    for (const match of await listMatches()) await deleteMatch(match.id);
     for (const profile of await listProfiles()) await deleteProfile(profile.id);
     await saveSetting('profilesSeeded', true);
   });
@@ -35,7 +35,7 @@ describe('starting a match', () => {
     expect(players[0]!.temporary).toBe(true);
     // Stored, not only shown: a guest kept as a Vue proxy made IndexedDB
     // refuse the whole match.
-    const stored = await listMatches(Number.MAX_SAFE_INTEGER);
+    const stored = await listMatches();
     expect(stored.map((match) => match.config.players.map((player) => player.name))).toEqual([['Dave']]);
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/game'));
   });
@@ -143,7 +143,7 @@ describe('starting a match', () => {
       expect(players.map((player) => player.name)).toEqual(['Bob', 'Ann']);
       expect(useMatchesStore().snapshot!.current!.playerId).toBe(players[0]!.id);
       // Stored as well: a player kept as a Vue proxy made IndexedDB refuse the match.
-      const stored = await listMatches(Number.MAX_SAFE_INTEGER);
+      const stored = await listMatches();
       expect(stored.map((match) => match.config.players.map((player) => player.name))).toEqual([['Bob', 'Ann']]);
       await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/game'));
     });
@@ -177,7 +177,7 @@ describe('starting a match', () => {
 
 describe('picking the game (issue #22)', () => {
   beforeEach(async () => {
-    for (const match of await listMatches(Number.MAX_SAFE_INTEGER)) await deleteMatch(match.id);
+    for (const match of await listMatches()) await deleteMatch(match.id);
     await saveSetting('profilesSeeded', true);
   });
 
@@ -240,7 +240,7 @@ it('keeps the setup behind the rules', async () => {
 
 describe('playing in teams', () => {
   beforeEach(async () => {
-    for (const match of await listMatches(Number.MAX_SAFE_INTEGER)) await deleteMatch(match.id);
+    for (const match of await listMatches()) await deleteMatch(match.id);
     await saveSetting('profilesSeeded', true);
   });
 
@@ -280,7 +280,7 @@ describe('playing in teams', () => {
     expect(config.players).toHaveLength(4);
     expect(useMatchesStore().snapshot!.current).toMatchObject({ playerId: 'team-2', throwerId: idOf('Anna') });
     // Stored as it is: plain objects, not Vue proxies.
-    const stored = await listMatches(Number.MAX_SAFE_INTEGER);
+    const stored = await listMatches();
     expect(stored[0]!.config.teams).toHaveLength(2);
   });
 
