@@ -27,7 +27,7 @@ import numpy as np
 import torch
 
 from .board import MM_PER_PX, OUT_SIZE, RECT_HALF_MM, RECT_SIZE, STRIDE
-from .collect import ID as CONTRIBUTION
+from .publish import UNSCORED, without_ids
 from .train import load_checkpoint
 from .validate_onnx import SPEC, sha256, validate
 
@@ -46,12 +46,6 @@ def lineage(checkpoint: str | Path) -> list[dict]:
         init = run_args.get("init")  # written relative to ml/, where training runs
         path = None if not init else Path(init) if Path(init).is_absolute() else ML / init
     return chain
-
-
-def without_ids(files: list[str]) -> tuple[list[str], int]:
-    """The exports by name, and how many contributions: the card is public, and an ID is what withdraws one."""
-    exports = [f for f in files if not CONTRIBUTION.match(Path(f).stem)]
-    return exports, len(files) - len(exports)
 
 
 def main() -> None:
@@ -149,7 +143,7 @@ Dart-tip detector for the treblewise autoscorer (model B, docs/design/autoscorer
 
 ## The gate
 
-{'Not evaluated: no held-out photographs of the target board were used. This model may propose darts in the capture lab; it may not score games.' if not oche_used else 'Paste `python -m treblewise_ml.evaluate` on the held-out test split here before this model scores games.'}
+{'Not evaluated: no held-out photographs of the target board were used. This model may propose darts in the capture lab; it may not score games.' if not oche_used else UNSCORED}
 """
     (card_dir / "CARD.md").write_text(card, encoding="utf-8")
     print(f"wrote {onnx_path} ({size_mb:.1f} MB, sha256 {digest[:16]}...), ONNX matches PyTorch to {worst:.1e}")

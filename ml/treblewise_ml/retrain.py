@@ -22,11 +22,11 @@ import urllib.request
 from pathlib import Path
 
 from .collect import URL, collect, http_with
+from .publish import UNSCORED
 
 ML = Path(__file__).resolve().parent.parent
 MANIFEST = "https://fre0grella.github.io/treblewise/models/manifest.json"
 OWN = ["data/oche/*.zip", "data/contrib/accepted/*.zip"]
-UNSCORED = "Paste `python -m treblewise_ml.evaluate` on the held-out test split here before this model scores games."
 
 
 def next_name(ml: Path) -> str:
@@ -95,8 +95,6 @@ def main() -> None:
     step("export", "--checkpoint", f"runs/{name}/best.pt", "--name", name)
     card = Path("models") / name / "CARD.md"
     text = card.read_text(encoding="utf-8")
-    if UNSCORED not in text:
-        raise SystemExit(f"{card} has nowhere to put the scores: export.py's wording changed")
     card.write_text(text.replace(UNSCORED, result), encoding="utf-8")
 
     if not os.environ.get("GH_TOKEN"):

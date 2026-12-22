@@ -33,9 +33,20 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .collect import ID as CONTRIBUTION
 from .validate_onnx import sha256, validate
 
 ML = Path(__file__).resolve().parent.parent
+
+
+# What a new card says until the scores are known: export writes it, retrain replaces it.
+UNSCORED = "Paste `python -m treblewise_ml.evaluate` on the held-out test split here before this model scores games."
+
+
+def without_ids(files: list[str]) -> tuple[list[str], int]:
+    """The exports by name, and how many contributions: the card is public, and an ID is what withdraws one."""
+    exports = [f for f in files if not CONTRIBUTION.match(Path(f).stem)]
+    return exports, len(files) - len(exports)
 
 
 def card_sha(card: Path) -> str | None:
