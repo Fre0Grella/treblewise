@@ -26,11 +26,18 @@ and correct, with manual entry good enough to be the whole product.
 one device, or a phone as the camera of a laptop.
 
 **Not today:** bot opponents, accounts and cloud sync, matches against a remote
-opponent, native apps, soft-tip boards. Accounts and remote matches are being
-studied in [issue #58](https://github.com/Fre0Grella/treblewise/issues/58).
+opponent, native apps, soft-tip boards. [Accounts](design/accounts-and-sync.md)
+and [remote matches](design/remote-matches.md) are designed, not built.
 
-What is free and open source today stays free, and nothing is crippled to sell
-an upgrade.
+**Free, with no limits, and staying that way:** scoring, camera autoscoring,
+every game, statistics on your device, and online matches with a friend once
+they are built. Accounts and sync will be free too, with a storage limit per
+account. Nothing is for sale today. If something paid ever comes, it will be
+new, never something taken away.
+
+The one limit on online matches is video: when two networks cannot connect
+directly, it goes through a relay with a monthly cap. Past the cap, the match
+goes on without video.
 
 ## 2. Constraints
 
@@ -250,6 +257,7 @@ System-level decisions. Newest last.
 | 2026-12-22 | Online matches need paired mode, with video straight between the two computers | Seeing the friend throw is the point, and direct video is free ([design](design/remote-matches.md)) | Scores only, all video through a server, one phone at each board |
 | 2026-12-22 | Both computers hold an online match; the server passes darts on in order and stores none | Survives a drop, works without a direct path, almost nothing to store | The server holds the match, darts sent only over the direct path |
 | 2026-12-22 | The video relay has our own monthly cap, below the free 1,000 GB | Cloudflare documents no spending limit | No relay, a relay with no cap |
+| 2026-12-22 | The core stays free with no limits, and nothing is sold for now | Players should be able to rely on it, and the camera must meet its accuracy goal first | Limits on free play |
 
 ## 10. Risks and technical debt
 
