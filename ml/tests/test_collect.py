@@ -1,9 +1,11 @@
 import json
+import threading
 import zipfile
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from treblewise_ml.capture_export import load_export
-from treblewise_ml.collect import collect
+from treblewise_ml.collect import collect, http_with
 
 ID = "c_7K2MQP4X9DNR"
 
@@ -71,3 +73,21 @@ def test_a_contribution_is_one_group_for_the_split(synthetic_export, tmp_path):
     archive.write_bytes(contribution(synthetic_export))
     samples, _ = load_export(archive)
     assert samples and {s.group for s in samples} == {f"contrib:{ID}"}
+
+
+def test_names_itself_because_cloudflare_refuses_pythons_default_user_agent():
+    agents = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            agents.append(self.headers["user-agent"])
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.handle_request, daemon=True).start()
+        assert http_with(f"http://127.0.0.1:{server.server_port}", "t")("GET", "/")[0] == 200
+    assert agents == ["treblewise-collect"]

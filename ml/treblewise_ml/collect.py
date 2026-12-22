@@ -40,7 +40,9 @@ Http = Callable[[str, str], tuple[int, bytes]]
 
 def http_with(url: str, token: str) -> Http:
     def request(method: str, path: str) -> tuple[int, bytes]:
-        req = urllib.request.Request(url + path, method=method, headers={"authorization": f"Bearer {token}"})
+        # Cloudflare refuses Python's default user agent (403, "error code: 1010").
+        headers = {"authorization": f"Bearer {token}", "user-agent": "treblewise-collect"}
+        req = urllib.request.Request(url + path, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=120) as response:
                 return response.status, response.read()
