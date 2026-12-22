@@ -3,7 +3,7 @@
  * and the turn passing to the next player.
  *
  * The dart and the glass of a bust are recordings, CC0 from Freesound
- * (docs/08-licensing-and-data.md), small enough to ship with the app; the
+ * (docs/licensing-and-data.md), small enough to ship with the app; the
  * shards falling after the glass and the turn are synthesised with Web Audio.
  * They were picked by ear against the caller, at the levels below.
  *

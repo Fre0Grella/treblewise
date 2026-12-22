@@ -24,7 +24,7 @@ Non-goals:
 - Boards whose beds are not red and green. They fall back to placing by hand.
 - Following the board while darts are in it. The calibration only changes
   between visits, so a visit is never read under two calibrations.
-- A trained board-pose model (docs/03 "model A", roadmap B2). See
+- A trained board-pose model ("model A" of the first plan). See
   *Alternatives*.
 
 ## Layout
@@ -303,8 +303,8 @@ three darts in the board):
 
 ## Alternatives
 
-- **A trained keypoint model** (issue #24 as triaged, docs/03 model A, roadmap
-  B2). It needs labelled photos from many boards, a training run on the GPU
+- **A trained keypoint model** (issue #24 as triaged, "model A" of the first
+  plan). It needs labelled photos from many boards, a training run on the GPU
   machine, and another ONNX file to ship. Its accuracy is bounded by the
   labels, which are hand calibrations off by 2–7 mm. The fit above needs no
   data and is measured against the wires themselves. Kept as the fallback if
@@ -371,10 +371,10 @@ during play, as separate commits.
 Settled on 2026-10-30:
 
 - It runs by itself when **Calibrate** is pressed, not behind a button.
-- It replaces the trained board-pose model (issue #24 as triaged, docs/03
-  "model A", roadmap B2), and the trained model stays only as a fallback for
-  boards in other colours. The decision goes into the arc42 decision log when
-  the docs are reorganised, after this feature.
+- It replaces the trained board-pose model (issue #24 as triaged, "model A"
+  of the first plan), and the trained model stays only as a fallback for
+  boards in other colours. The decision is in the
+  [decision log](../architecture.md#9-decision-log).
 - The calibrate screen: the markers already placed, **Use this calibration**,
   **Find again**, **Cancel**.
 - The verdict: green or amber, naming where to check, numbers under a chevron.

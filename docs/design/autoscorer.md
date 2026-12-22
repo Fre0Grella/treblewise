@@ -1,8 +1,21 @@
-# 03 — The autoscorer
+# The autoscorer
 
-This is the hard part, so this doc is the longest. It covers the runtime choice,
-the pipeline, the model, how data is collected, and the bar the model has to
-clear before it is allowed to score a real game.
+Status: **implemented**, except where a part is marked *not built*. In games it
+is opt-in and experimental, because no model has passed [the
+gate](#evaluation-and-the-gate).
+
+## Goals and non-goals
+
+Goals:
+
+- Read each dart from one camera, a second or two after it lands.
+- Never block the game: the model only proposes, and any dart can be corrected.
+- Turn every correction into a labelled training photo.
+
+Non-goals:
+
+- Finding the board: see [automatic calibration](auto-calibration.md).
+- Soft-tip boards, and more than one camera.
 
 ## The honest problem statement
 
@@ -13,11 +26,10 @@ half-hidden behind the second dart's barrel.
 
 Two things are commonly got wrong here, and both are worth stating up front:
 
-**Latency is not the hard constraint.** A nano-class convolutional model at
-512×512 runs in 20–80 ms on WebGPU and 150–400 ms on WASM SIMD with threads.
-Even the slow path fits inside the 1–2 s budget with room to spare, because
-inference does not run per frame — it runs once per settled dart. What costs
-time is *waiting for the board to be still*, and that is a fixed ~300 ms.
+**Latency was not expected to be the hard constraint.** Inference runs once per
+settled dart, not per frame, and *waiting for the board to be still* costs a
+fixed 350 ms. But the app runs the model on one WASM thread, on the UI thread,
+and nobody has measured that on a phone yet.
 
 **The hard constraint is data and occlusion.** A public reference project with a
 far larger engineering surface than this one
@@ -37,7 +49,7 @@ phones.
 
 | Runtime | Speed | Model freedom | Browser reach | Verdict |
 |---|---|---|---|---|
-| **ONNX Runtime Web** (WebGPU EP, WASM SIMD+threads fallback) | WebGPU ≈ 20× multithreaded WASM; 20–80 ms for a nano CNN at 512² | Anything exportable from PyTorch, including custom heads. FP16 and INT8 supported. | WebGPU in Chrome/Edge (desktop + Android), Firefox, and Safari 26 on iOS/macOS; WASM everywhere else | **Chosen** |
+| **ONNX Runtime Web** (WASM today; WebGPU possible) | Expected 20–80 ms for a nano CNN at 512² on WebGPU, more on WASM (estimates, not measured here) | Anything exportable from PyTorch, including custom heads. FP16 and INT8 supported. | WebGPU in Chrome/Edge (desktop + Android), Firefox, and Safari 26 on iOS/macOS; WASM everywhere else | **Chosen** |
 | TensorFlow.js | WebGPU backend competitive, WebGL backend slower and quirky | Needs a TF/TFLite conversion step; custom PyTorch ops are a porting exercise | Broad | Rejected: conversion tax for no gain |
 | LiteRT.js / MediaPipe Tasks | Fast, well-tuned kernels | Tied to the task templates or TFLite conversion; custom keypoint heads are awkward | Good | Rejected: our head is custom by design |
 | WebNN | Potentially best (NPU) | Still limited op coverage, patchy shipping | Narrow | Revisit later as an optional EP; ORT can target it without changing the model |
@@ -45,8 +57,9 @@ phones.
 
 Practical consequences of choosing ONNX Runtime Web:
 
-- The session lives in a **dedicated Worker**, fed `ImageBitmap`s. The UI thread
-  never blocks and the caller never stutters.
+- Today the session runs on **WebAssembly, on one thread, on the UI thread**.
+  Threads need cross-origin isolation, which GitHub Pages cannot switch on. A
+  dedicated Worker and WebGPU were planned and are *not built*.
 - The exported graph must avoid NMS and other exotic ops, so it maps cleanly to
   both the WebGPU and WASM execution providers. Heatmap heads give us that for
   free (peak-picking is done in TS, on a tiny tensor).
@@ -60,19 +73,18 @@ Practical consequences of choosing ONNX Runtime Web:
      │
  ┌───▼──────────────┐   64×64 grey crop of the board: still, and changed
  │ 1. capture       │   since the last photograph → take a frame
- └───┬──────────────┘   built; thresholds not yet set against a real board
+ └───┬──────────────┘
      │ settled
- ┌───▼──────────────┐   board keypoint model, once per setup + on drift
- │ 2. board pose    │   keypoints → homography H (board mm ↔ image px)
- └───┬──────────────┘   today: the four points are placed by hand in the
-     │                  capture lab, and the maths below it is built and tested
+ ┌───▼──────────────┐   board finder, at calibration and between visits
+ │ 2. board pose    │   → homography H (board mm ↔ image px)
+ └───┬──────────────┘   (auto-calibration.md)
      │
  ┌───▼──────────────┐   warp the frame to a canonical top-down 512×512 board
- │ 3. rectify       │   (GPU, one draw call)
+ │ 3. rectify       │   (in TypeScript, on the CPU)
  └───┬──────────────┘
      │
  ┌───▼──────────────┐   tip-detection model on the rectified board
- │ 4. detect tips   │   heatmap → sub-pixel peaks → up to 3 tips + tail points
+ │ 4. detect tips   │   heatmap → sub-pixel peaks → tips
  └───┬──────────────┘
      │
  ┌───▼──────────────┐   which tips are new since the last confirmed state?
@@ -80,11 +92,11 @@ Practical consequences of choosing ONNX Runtime Web:
  └───┬──────────────┘
      │
  ┌───▼──────────────┐   canonical mm → polar → sector/ring → score
- │ 6. score         │   + confidence: peak sharpness × distance to nearest wire
+ │ 6. score         │   + confidence: the height of the heatmap peak
  └───┬──────────────┘
      │
- ┌───▼──────────────┐   high confidence → call it, show it, let it stand
- │ 7. propose       │   low confidence or count mismatch → ask, don't guess
+ ┌───▼──────────────┐   call it, show it, let it stand until corrected
+ │ 7. propose       │   (asking when unsure: not built)
  └──────────────────┘
 ```
 
@@ -136,7 +148,8 @@ model is trained on warped crops, so it learns it rather than fighting it.
 
 The un-warped alternative (detect calibration points and tips in the raw frame
 in one pass, as DeepDarts does) is kept as the baseline to beat, because it is
-one model instead of two. Both are evaluated; the doc will record which won.
+one model instead of two. The comparison
+has not been run.
 
 #### The rectified view, exactly
 
@@ -164,11 +177,11 @@ Four mechanisms, in order of how much they buy:
    only new thing on the board. Scoring incrementally, rather than reading three
    darts from one final photo, removes most occlusion cases outright. This is
    the single biggest win and it is a pipeline decision, not a model one.
-2. **Tip + tail keypoints per dart.** When a tip is genuinely hidden, the visible
+2. **Tip + tail keypoints per dart** (*not built*: the labels have no tails). When a tip is genuinely hidden, the visible
    barrel/flight gives an axis; the tip is extrapolated along it. Less accurate,
    flagged as lower confidence, and usually still right about the segment.
-3. **Refuse rather than invent.** If the model sees two darts where three were
-   thrown, the UI asks. A wrong silent score costs more trust than a question.
+3. **Refuse rather than invent** (*not built*). If the model sees two darts where
+   three were thrown, the UI should ask. A wrong silent score costs more trust than a question.
 4. **A second camera later.** The hub architecture already accepts N sources;
    a second phone at a different angle turns most remaining occlusions into a
    solved problem. Not in v1.
@@ -197,37 +210,31 @@ Four mechanisms, in order of how much they buy:
 
 ## The model
 
-Two small networks, both ours, both exported to ONNX:
+One small network, ours, exported to ONNX. It was planned as two: **model A**, which
+found the board, was replaced by the [board finder](auto-calibration.md), which
+needs no training data. The tip network is still called **model B** in `ml/`.
 
-**A. Board pose.** Input 384², output heatmaps for calibration keypoints. Rather
-than DeepDarts' 4 points, it predicts the 20 outer-double-wire intersections
-plus the 4 cardinal points; the homography is then fitted with RANSAC over
-whatever subset is visible. Four points is the minimum for a homography and
-gives no redundancy, which is why a single occluded calibration point is a
-common DeepDarts failure. Twenty gives slack. Runs once per setup, then only
-when the scene drifts, so its cost is irrelevant.
-
-**B. Dart tips.** Input: the rectified 512² board. Output: a tip heatmap and a
-tail heatmap plus a small offset field for sub-pixel peaks — CenterNet-style,
+**Dart tips (model B).** Input: the rectified 512² board. Output: a tip heatmap
+plus a small offset field for sub-pixel peaks — CenterNet-style,
 which is the same "keypoints as objects" idea DeepDarts introduced, expressed as
 heatmaps so that localisation is sub-pixel and no NMS op is needed in the graph.
 Backbone: an ImageNet-pretrained mobile CNN (MobileNetV4-small class) with a
 light FPN decoder, ~2–4 M parameters.
 
-Both are implemented in this repository with PyTorch + `timm` + `albumentations`
-(all permissive licences), for one reason: the weights must be unencumbered so
+It is implemented in this repository with PyTorch + `timm`, and augmentation in
+plain OpenCV/NumPy (all permissive licences), for one reason: the weights must be unencumbered so
 that the project keeps every option open, including one day shipping in an app
 store. Ultralytics' YOLO is excellent and this repository's AGPL-3.0 licence is
 compatible with it, but models trained with Ultralytics inherit AGPL, which
 would close that door forever. Ultralytics may be used as an *offline baseline
 for comparison*; its weights must never be shipped. See
-[08 – Licensing & data](08-licensing-and-data.md).
+[Licensing and data](../licensing-and-data.md).
 
 Sub-pixel precision matters more than it sounds: at 512² rectified, one pixel is
 ≈0.9 mm on the board, and the double ring is 8 mm wide. A 3-pixel error can turn
-a D20 into a single 20. Confidence therefore includes **distance to the nearest
-wire**: a tip 1 mm inside the treble is reported with lower confidence than one
-in the middle of the bed, and the UI asks.
+a D20 into a single 20. Confidence should therefore include **distance to the
+nearest wire**, so that the UI asks about a tip 1 mm inside the treble (*not
+built*: confidence is the heatmap peak alone).
 
 ## Data
 
@@ -242,10 +249,10 @@ in the middle of the bed, and the UI asks.
 A **camera setup screen with a practice round in it**, built and usable during
 ordinary practice:
 
-1. **Calibrate once per camera position.** Drag four markers onto the corners
+1. **Calibrate once per camera position.** The [board finder](auto-calibration.md)
+   places four markers, and you nudge them if needed. They sit on the corners
    where the outer double wire meets the wires between the 20 and the 1, the 6
-   and the 10, the 3 and the 19, and the 11 and the 14, with a lens magnifying
-   the photograph under the marker being dragged. They used to be the centre
+   and the 10, the 3 and the 19, and the 11 and the 14. They used to be the centre
    lines of the 20, 6, 3 and 11, but nothing marks a segment's centre: the
    markers were guessed, 2 to 7 mm out, and the treble ring was drawn a band
    away from the real one. A corner is drawn by the wires. The app then draws the whole board

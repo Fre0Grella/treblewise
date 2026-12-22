@@ -1,4 +1,4 @@
-# 08 — Licensing, data provenance, and what must not be copied
+# Licensing, data provenance, and what must not be copied
 
 This project is public, is meant to stay free and open source, and may one day
 have a paid hosted tier alongside it. That only works if every input is traced.
@@ -21,7 +21,7 @@ contributors to agree to that.
 | [`bnww/dart-sense`](https://github.com/bnww/dart-sense) (cloned locally on this machine) | CC BY-NC 4.0, README states **non-commercial, non-distributable**. Its author has given Marco permission to use the weights; the scope is being confirmed in writing (2026-09-22) | Until that scope is written down here, treat it as **personal use only**: the weights stay off this repository and out of the app. What they are for is speed — running them locally over captured frames to pre-place the tips, so labelling becomes nudging, and as the accuracy baseline our own model has to beat. Note they were trained with Ultralytics YOLOv8, so they carry the AGPL question below whatever their author permits. |
 | [`wmcnally/deep-darts`](https://github.com/wmcnally/deep-darts) | no licence file → all rights reserved | Code off-limits. The *paper* (McNally et al., CVPRW 2021) is citable and its ideas — keypoints-as-objects, homography from four calibration points — are ideas, not code. |
 | [`Der-Penz/Scored`](https://github.com/Der-Penz/Scored) | no licence file | Code off-limits. Design reference only (4 board keypoints + dart tip + flight is a sound keypoint set). |
-| [`nick-kuhle/darts-180`](https://github.com/nick-kuhle/darts-180) | NOASSERTION | Not used. Cited in doc 03 as a cautionary example of architecture-before-perception. |
+| [`nick-kuhle/darts-180`](https://github.com/nick-kuhle/darts-180) | NOASSERTION | Not used. Cited in the [autoscorer design](design/autoscorer.md) as a cautionary example of architecture-before-perception. |
 | [`hanneshoettinger/opencv-steel-darts`](https://github.com/hanneshoettinger/opencv-steel-darts), `OpenDartboard` | check per repo before touching | Multi-camera Raspberry Pi systems; different problem, not needed. |
 
 Board geometry constants (451 mm board, 170 mm double outer radius, 107 mm treble
@@ -42,7 +42,8 @@ expression. They are re-derived from the WDF/PDC board specification in
 | **Display face**: [Barlow Condensed](https://github.com/jpt/barlow) by Jeremy Tribby, SemiBold and Bold, from the [`@fontsource/barlow-condensed`](https://fontsource.org/fonts/barlow-condensed) package | SIL OFL 1.1 | Titles, scores and the big buttons (issue #20). The Latin files are bundled into the app and served with it, so it works offline and no third party is asked for a font. The OFL allows bundling and redistribution, but not selling the font on its own; its licence travels in the package. |
 | **Service worker**: [`vite-plugin-pwa`](https://github.com/vite-pwa/vite-plugin-pwa) and Google's [Workbox](https://github.com/GoogleChrome/workbox), which it builds the service worker with | MIT | Build tooling for the installable app (issue #13). The service worker it writes carries Workbox's runtime, and `workbox-window` is bundled into the app to register it; MIT asks only that the licence travel with the source, which it does in the packages. |
 | **Own captures** (Marco's board) | ours | Stay local by default. If ever published, they get their own licence statement and no faces or identifiable rooms in frame. |
-| **In-game corrections** | ours, and the user's | Opt-in. Frames never leave the device unless exported deliberately. Doc 01 states this to the user, not just here. |
+| **Contributed photos** | the contributor's, licensed to train on and to publish models trained on them | Never published; deleted on request by ID. See [photo contributions](design/photo-contributions.md). |
+| **In-game corrections** | ours, and the user's | Opt-in. Frames never leave the device unless exported or contributed deliberately. The privacy page states this to the user, not just here. |
 
 ## Model training stack
 
@@ -70,7 +71,7 @@ provenance cannot be stated.
 
 Every shipped model gets a card in `ml/models/<name>/CARD.md` recording: training
 data and its licences, augmentation, hyperparameters, the evaluation table from
-doc 03, the device latencies measured, known failure modes, the commit and the
+the [autoscorer design](design/autoscorer.md), the device latencies measured, known failure modes, the commit and the
 SHA-256 of the exported file. If a model cannot produce that card, it does not
 ship.
 

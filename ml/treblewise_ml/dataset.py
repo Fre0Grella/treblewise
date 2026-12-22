@@ -14,7 +14,7 @@ Training adds three kinds of variation on top:
 - photometric damage: light, colour, blur, noise, JPEG. A model trained only on
   well-lit photographs is a model that works only in shops.
 
-Augmentation is plain OpenCV/NumPy. Albumentations was the plan in docs/03, but
+Augmentation is plain OpenCV/NumPy. Albumentations was the plan in docs/design/autoscorer.md, but
 its maintained successor changed licence; this needs twenty lines, not a
 dependency.
 """

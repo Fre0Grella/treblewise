@@ -382,7 +382,7 @@ export const en = {
     lede: 'Darts, scored properly. Tap the board or let the camera read it, hear the score called out, and get the statistics that only come from knowing where every dart landed.',
     cta: 'Play darts',
     // What comes next, in order. Plans, not promises: keep it true of the
-    // roadmap (docs/07). A step that has shipped stays where it was, marked
+    // README's "What comes next". A step that has shipped stays where it was, marked
     // done, so the road shows what has been done as well as what is next.
     roadmapTitle: 'What comes next',
     roadmap: [
@@ -435,7 +435,7 @@ export const en = {
         body: 'It runs in the browser, works offline, and keeps everything on your phone or laptop.',
       },
     ],
-    // Not required by the voice's licence (MIT), but owed all the same (docs/08).
+    // Not required by the voice's licence (MIT), but owed all the same (docs/licensing-and-data.md).
     voiceCredit: 'Caller voice: Chatterbox by Resemble AI.',
   },
   /** The installed app (issue #13): installing it, and a new version waiting. */

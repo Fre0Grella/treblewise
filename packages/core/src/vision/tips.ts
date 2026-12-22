@@ -5,7 +5,7 @@
  * without a browser, and `tests/fixtures/tips-parity.json` holds it to the Python
  * that trained the model (`ml/treblewise_ml/board.py`, `dataset.py`, `decode.py`).
  *
- * The spec is written down in docs/03-autoscorer.md, "The rectified view,
+ * The spec is written down in docs/design/autoscorer.md, "The rectified view,
  * exactly". Change it there, in Python and here, or not at all.
  */
 

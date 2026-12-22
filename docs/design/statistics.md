@@ -1,4 +1,8 @@
-# 04 — Statistics
+# Statistics
+
+Status: **implemented**, except where a statistic is marked *not built*. This
+covers X01; the other games have their own numbers, see
+[game modes](game-modes.md).
 
 Two tiers. **Classical** stats need only scores, so they work in a fully manual
 game and are directly comparable with what every other app and every TV

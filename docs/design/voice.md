@@ -1,4 +1,7 @@
-# 06 — Voice: calling out and scoring by voice
+# Voice: calling out and scoring by voice
+
+Status: the caller is **implemented**; scoring by voice is a **draft**, *not
+built*.
 
 Two separate features that happen to both involve speech.
 
@@ -54,7 +57,7 @@ score in an Italian voice).
 - **Sounds.** Under the caller, the game plays a dart going in, a bust, and
   the turn passing (`caller/sounds.ts`), picked by ear against the caller.
   The dart and the glass of a bust are short CC0 recordings from Freesound
-  (doc 08); the shards falling after the glass, and the turn, are
+  ([licensing](../licensing-and-data.md)); the shards falling after the glass, and the turn, are
   synthesised. A dart that busts is not called by its score: the glass
   breaks, and "No score" comes a beat (250 ms) after it.
 - **Fallback.** Without the pack (offline on the first visit), whole calls go to
@@ -63,7 +66,7 @@ score in an Italian voice).
 - **The voice.** Chatterbox's own voice (Resemble AI, MIT), chosen by ear over
   the English Piper voices, which cannot act, and over Chatterbox copying a
   Piper voice, which broke up on the excited lines. Credited on the landing
-  page (doc 08).
+  page ([licensing](../licensing-and-data.md)).
 
 Phrases are data, one file per locale, never string-concatenated in code — "one
 hundred and eighty" versus "centottanta" is not a formatting problem. A new

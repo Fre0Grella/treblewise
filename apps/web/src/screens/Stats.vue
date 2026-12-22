@@ -1,7 +1,7 @@
 <!--
   The statistics page.
 
-  Two halves, as docs/04-stats.md sets out. The classical numbers work from
+  Two halves, as docs/design/statistics.md sets out. The classical numbers work from
   scores alone, so they are there from the first leg. The positional ones need
   to know where each dart landed: heatmap, grouping, and the aiming map that is
   the reason this project stores coordinates at all.

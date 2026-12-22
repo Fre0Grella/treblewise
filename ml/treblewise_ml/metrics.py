@@ -1,5 +1,5 @@
 """
-The numbers in docs/03-autoscorer.md, "Evaluation and the gate".
+The numbers in docs/design/autoscorer.md, "Evaluation and the gate".
 
 - PCS, percent correct score: the photograph's total is exactly right. The
   number a player feels.

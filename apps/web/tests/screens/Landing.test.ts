@@ -99,7 +99,7 @@ describe('the landing page', () => {
     expect(source.getAttribute('href')).toBe('https://github.com/Fre0Grella/treblewise');
     expect(within(footer).getByRole('link', { name: /donate/i }).getAttribute('href')).toBe('https://ko-fi.com/freogrella');
     expect(footer.textContent).toContain(`© ${new Date().getFullYear()} treblewise`);
-    // The voice's credit stays on the page (docs/08).
+    // The voice's credit stays on the page (docs/licensing-and-data.md).
     expect(screen.getByText(/chatterbox by resemble ai/i)).toBeDefined();
   });
 });

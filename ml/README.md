@@ -1,6 +1,6 @@
 # ml/ — training the autoscorer
 
-This trains **model B** of [docs/03](../docs/03-autoscorer.md): the dart-tip
+This trains **model B** of [docs/design/autoscorer.md](../docs/design/autoscorer.md): the dart-tip
 detector. It takes a photograph, warps the board to a 512² top-down square
 using the calibration you set in the app, and finds each tip on a heatmap. The
 score then comes from where the tip is, by the same geometry the app uses.
@@ -31,7 +31,7 @@ command below runs from `ml/` with `.venv\Scripts\python`, shortened to
 ## Data
 
 Put things here; none of it is committed (see `.gitignore` and
-[docs/08](../docs/08-licensing-and-data.md)):
+[docs/licensing-and-data.md](../docs/licensing-and-data.md)):
 
 ```
 ml/data/oche/        your exports from the app: treblewise-captures-YYYY-MM-DD.zip (older ones: oche-captures-…)
@@ -233,7 +233,7 @@ grows the test set faster.
 
 ## The gate
 
-From docs/03. Autoscoring leaves shadow mode only when, on the held-out test
+From docs/design/autoscorer.md. Autoscoring leaves shadow mode only when, on the held-out test
 split of your own board:
 
 | | |
@@ -274,4 +274,4 @@ board for you.
 Code: AGPL-3.0-or-later, like the rest of the repository. Backbone weights:
 timm's ImageNet-1k MobileNetV4, Apache-2.0. DeepDarts: CC BY, attribution above
 and in every model card that used it. No Ultralytics code or weights are used,
-so trained models stay free of AGPL inheritance (docs/03, docs/08).
+so trained models stay free of AGPL inheritance (docs/design/autoscorer.md, docs/licensing-and-data.md).

@@ -1,5 +1,5 @@
 """
-The dart-tip network: model B in docs/03-autoscorer.md.
+The dart-tip network: model B in docs/design/autoscorer.md.
 
 An ImageNet-pretrained mobile backbone from timm, a light FPN that brings its
 features back to stride 4, and two CenterNet heads on the 128×128 grid:
@@ -10,7 +10,7 @@ features back to stride 4, and two CenterNet heads on the 128×128 grid:
 The input is RGB in 0–1, 1×3×512×512, the rectified board. Normalisation is
 inside the graph so the browser hands over pixels and nothing else.
 
-docs/03 also plans a tail heatmap. The labels do not have tails yet, so the
+docs/design/autoscorer.md also plans a tail heatmap. The labels do not have tails yet, so the
 model does not either; adding one is another head and another label field.
 """
 

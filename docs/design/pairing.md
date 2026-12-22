@@ -1,9 +1,12 @@
-# 05 — Dual device: phone as camera, laptop as brain
+# Pairing: phone as camera, laptop as brain
+
+Status: **implemented**. *Not built*: reconnecting without a new scan, and a
+second camera.
 
 ## Why
 
 In solo mode the phone decodes its own camera, runs the model and drives the UI.
-That works — inference only fires on settle events — but a 90-minute session
+That works, because inference only runs when the board settles, but a 90-minute session
 still warms the phone and drains it. With a laptop in the room there is a better
 split: the phone does what phones are good at (a camera with a hardware video
 encoder) and nothing else.
@@ -14,7 +17,7 @@ encoder) and nothing else.
 |---|---|---|
 | Camera | `getUserMedia`, back camera, 1080p if available | — |
 | Encode | hardware H.264 via WebRTC | — |
-| Inference | none | board pose + tip detection |
+| Inference | none | board finder + tip detection |
 | Game state | none | the event log, stats, everything |
 | Screen | dimmed, minimal, wake-lock on | the scoreboard |
 | Caller audio | — | yes |
@@ -129,6 +132,10 @@ camera setup lives on the laptop, which keeps the setting and tells each phone
 that connects; the phone reports what its camera allows and where it ended up.
 A phone whose browser cannot set it (Safari on an iPhone) reports nothing, and
 there is no slider.
+
+Photographs are not taken from the video, which is compressed and resized. The
+laptop asks, and the phone sends one **full-resolution JPEG** in 16 KB chunks
+over a data channel of its own (`pairing/photo.ts`).
 
 The phone asks its encoder to **keep the video's size** and drop frames instead
 (`contentHint = 'detail'`, `degradationPreference: 'maintain-resolution'`). By

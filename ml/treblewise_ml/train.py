@@ -1,7 +1,7 @@
 """
 Trains the dart-tip model.
 
-Two stages, as docs/03 plans them:
+Two stages, as docs/design/autoscorer.md plans them:
 
     # 1. learn what a dart tip looks like, from DeepDarts
     python -m treblewise_ml.train --deepdarts ml/data/deepdarts --epochs 40 --out ml/runs/pretrain

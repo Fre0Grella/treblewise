@@ -1,6 +1,6 @@
 /**
  * Match statistics, derived from a folded match. Tier 1 of
- * `docs/04-stats.md`: everything here works from scores alone, so it is
+ * `docs/design/statistics.md`: everything here works from scores alone, so it is
  * available in a fully manual game.
  *
  * Definitions follow the conventional ones, which are written next to the

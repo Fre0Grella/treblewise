@@ -2,7 +2,7 @@
   The board, drawn from the same millimetre geometry the autoscorer uses.
 
   Tapping it records where the dart landed, not just what it scored, which is
-  what the positional statistics in docs/04-stats.md are built on. The SVG
+  what the positional statistics in docs/design/statistics.md are built on. The SVG
   user space *is* board space (millimetres, origin at the bull, y flipped for
   the screen), so a tap converts to a position with no magic numbers.
 

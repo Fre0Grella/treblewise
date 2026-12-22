@@ -1,6 +1,6 @@
 # Photo contributions
 
-Status: **approved** (2026-12-01), the Worker included; revised after a review
+Status: **implemented** (2026-12-09), approved 2026-12-01; revised after a review
 with the maintainer on 2026-12-09 (see *Decisions*). Issue #33.
 
 Players send labelled photographs of their board so the tip model can be

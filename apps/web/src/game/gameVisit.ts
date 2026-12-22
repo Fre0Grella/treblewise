@@ -14,7 +14,7 @@
  * early, the turn passing.
  *
  * Open, held and closed are never written to the match's event log, which
- * stays darts and corrections (docs/02). They live here, in memory, so a
+ * stays darts and corrections (docs/architecture.md). They live here, in memory, so a
  * reload shows the last visit open again.
  */
 

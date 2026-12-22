@@ -6,7 +6,7 @@ Exports a checkpoint to ONNX for ONNX Runtime Web, and proves the export.
 Writes ml/exports/<name>.onnx and ml/models/<name>/CARD.md. The card is public
 (it becomes the release notes) and names data by file name only. The export is
 checked, not trusted: the ONNX file is run with onnxruntime on the same input as
-PyTorch, and the two must agree. The card records what docs/08 requires of every
+PyTorch, and the two must agree. The card records what docs/licensing-and-data.md requires of every
 model that could ship — its data, its metrics and the file's SHA-256.
 
 Graph contract, which the browser code relies on:
@@ -114,7 +114,7 @@ def main() -> None:
     init = Path(run_args["init"]).parent.name + "/" + Path(run_args["init"]).name if run_args.get("init") else None
     card = f"""# {args.name}
 
-Dart-tip detector for the treblewise autoscorer (model B, docs/03-autoscorer.md).
+Dart-tip detector for the treblewise autoscorer (model B, docs/design/autoscorer.md).
 
 | | |
 |---|---|

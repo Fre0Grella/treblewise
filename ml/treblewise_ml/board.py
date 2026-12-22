@@ -138,7 +138,7 @@ def apply_h(h: np.ndarray, points: np.ndarray) -> np.ndarray:
 # canonical square: RECT_SIZE pixels across, covering ±RECT_HALF_MM of board in
 # both directions, bull at the centre, +y (the 20) at the top. The browser's
 # inference code has to produce exactly this view, so the spec is also written
-# down in docs/03-autoscorer.md; change one, change both.
+# down in docs/design/autoscorer.md; change one, change both.
 
 RECT_SIZE = 512
 RECT_HALF_MM = 230.0  # a little past the board's edge, so a miss is still in view

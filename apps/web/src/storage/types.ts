@@ -130,7 +130,7 @@ export interface Settings {
   /**
    * In a game, the autoscorer enters every dart it reads (source 'auto'),
    * and the player corrects what it gets wrong. Off until someone turns it
-   * on: no model has passed the accuracy gate for games yet (docs/03).
+   * on: no model has passed the accuracy gate for games yet (docs/design/autoscorer.md).
    */
   autoscoreGames: boolean;
   /** The last calibration, so a session survives a reload. */

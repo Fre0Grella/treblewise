@@ -1,6 +1,6 @@
 /**
  * The statistics that need to know *where* a dart landed, not just what it
- * scored — the half of `docs/04-stats.md` that this project exists for.
+ * scored — the half of `docs/design/statistics.md` that this project exists for.
  *
  * Everything here works on board millimetres, so it does not care whether the
  * position came from a finger on the board or from the camera.

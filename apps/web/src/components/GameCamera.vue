@@ -7,7 +7,7 @@
   the report opens the visit photo and asks the one question worth asking:
   where did the dart actually land? The answer corrects the score *and*
   becomes a labelled training example from exactly the setup and lighting that
-  caused the mistake, which is the flywheel docs/03 is built around.
+  caused the mistake, which is the flywheel docs/design/autoscorer.md is built around.
 -->
 <script setup lang="ts">
 import { assessBoardView, boardRegion, formatHit, type Hit, type Point } from '@treblewise/core';

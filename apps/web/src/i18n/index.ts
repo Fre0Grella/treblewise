@@ -3,7 +3,7 @@
  *
  * English is the only locale shipped today, but nothing in the app builds a
  * sentence out of fragments, so adding Italian is a file rather than a refactor
- * (see `docs/01-product.md`).
+ * (see `docs/architecture.md`).
  */
 
 import { en, type Strings } from './en.js';

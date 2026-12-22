@@ -5,7 +5,7 @@ the favicon, and the app icons.
     python apps/web/scripts/build-logo.py
 
 Needs `pip install fonttools pillow` and Chrome or Edge, which draws the PNGs
-(--chrome to point at one). The lettering is Barlow (SIL OFL 1.1, docs/08),
+(--chrome to point at one). The lettering is Barlow (SIL OFL 1.1, docs/licensing-and-data.md),
 outlined to plain paths, so the app loads no font for it. ExtraBold is
 downloaded once into a cache (--cache); the t of both marks is Barlow's t
 without its crossbar, copied below from ExtraBold and Black.

@@ -2,7 +2,7 @@
 
 ## Ground rules
 
-1. **Read [`docs/08-licensing-and-data.md`](docs/08-licensing-and-data.md) before
+1. **Read [`docs/licensing-and-data.md`](docs/licensing-and-data.md) before
    importing anything** — code, weights, datasets or images. Several of the
    obvious sources for a darts autoscorer are non-commercial or unlicensed, and a
    single careless copy would make this project unusable.
@@ -32,7 +32,7 @@ Shared fixtures go in `tests/fixtures/`, and the web app's test helpers in
 
 New rules, board maths or statistics come with tests. Vision work comes with
 measured numbers — see the evaluation gate in
-[`docs/03-autoscorer.md`](docs/03-autoscorer.md); "it looked right on my board"
+[`docs/design/autoscorer.md`](docs/design/autoscorer.md); "it looked right on my board"
 is not a result.
 
 ## Licence of contributions

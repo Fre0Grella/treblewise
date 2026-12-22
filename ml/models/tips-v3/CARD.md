@@ -1,6 +1,6 @@
 # tips-v3
 
-Dart-tip detector for the oche autoscorer (model B, docs/03-autoscorer.md).
+Dart-tip detector for the oche autoscorer (model B, docs/design/autoscorer.md).
 
 | | |
 |---|---|

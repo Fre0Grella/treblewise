@@ -6,7 +6,7 @@
  * it, in whatever voice the device has. The words fall back to the browser's
  * speech only while there are no clips (offline on the first visit, say), and
  * then only in a voice of the app's language: an English score read by an
- * Italian voice is worse than silence (docs/06-voice.md).
+ * Italian voice is worse than silence (docs/design/voice.md).
  */
 
 import { strings } from '../i18n/index.js';

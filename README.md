@@ -12,7 +12,7 @@
 
 <p align="center">
   <b><a href="https://fre0grella.github.io/treblewise/">Play it</a></b> ·
-  <a href="docs/07-roadmap.md">Roadmap</a> ·
+  <a href="#what-comes-next">Roadmap</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
@@ -59,9 +59,9 @@ too. Positions are what make the positional statistics possible at all.
 
 ```
 camera ──▶ change gate ──▶ rectify ──────▶ detect tips ──▶ reconcile ──▶ score ──────▶ propose
-           64×64 grey      homography,     heatmap model,   which tip     mm → polar    call it,
-           board crop:     board to a      128² grid at     is new since  → sector      or ask
-           still + changed 512² top-down   stride 4         the last one  and ring      when unsure
+           64×64 grey      homography,     heatmap model,   which tip     mm → polar    call it;
+           board crop:     board to a      128² grid at     is new since  → sector      you can
+           still + changed 512² top-down   stride 4         the last one  and ring      correct it
 ```
 
 - **One dart at a time.** Each dart is read as it lands, so dart 3 cannot hide
@@ -72,8 +72,8 @@ camera ──▶ change gate ──▶ rectify ──────▶ detect tips
 - **In the browser.** ONNX Runtime Web on WebAssembly, loaded only when you
   switch proposals on. The model is checked by SHA-256 against its release
   manifest, so the app runs exactly the file that was evaluated, or nothing.
-- **Calibration** is four board points you place once; `packages/core` fits the
-  homography. Finding the board automatically is on the roadmap.
+- **Calibration** is automatic: the app finds the board from its red and green
+  beds and its wires, you check it, and it follows the board between visits.
 
 ### Stack
 
@@ -89,26 +89,28 @@ camera ──▶ change gate ──▶ rectify ──────▶ detect tips
 | | | |
 |:-:|---|---|
 | 🟢 | **Now** | **Scoring, the caller, statistics and the camera.** All working today. The camera scores a match by itself: it reads each dart, calls it, and you correct the odd one it gets wrong. It installs as an app on a phone or a computer, and after one visit plays a whole match with no connection. |
-| 🟡 | **Next** | **A better interface.** Screens redesigned for the phone, the laptop and a scoreboard you can read from the oche. |
-| ⚪ | **Then** | **Automatic board calibration.** The camera finds the board by itself, instead of you tapping four points on it. |
-| ⚪ | **Later** | **Scoring by voice.** Say "treble twenty, five, one" and the caller says it back, so you never touch the screen. |
-| ⚪ | **Ongoing** | **A sharper autoscorer.** More labelled photos of real boards, in more light and from more angles, to train the next model on. Every dart you correct in a game is one. |
+| 🟢 | **Shipped** | **Automatic board calibration.** The camera finds the board by itself, instead of you tapping four points on it. |
+| 🟢 | **Shipped** | **More games, and training.** Cricket, around the clock, Shanghai and Killer, and three drills: Bob's 27, Halve-it and Count-up. |
+| 🟡 | **Next** | **Improve the autoscorer accuracy.** Taught on more real boards, lights and throws, so the camera reads more darts right and you correct fewer. |
+| ⚪ | **Later** | **Cloud sync with your Google account.** Sign in to keep your matches and statistics on every device. Only if you want it: without it, everything stays on this one. |
 
-Plans, not promises: the phases and the gates between them are in
-[`docs/07-roadmap.md`](docs/07-roadmap.md).
+Plans, not promises. The work itself is in the
+[issues](https://github.com/Fre0Grella/treblewise/issues).
 
 ## Documentation
 
 | Doc | What's in it |
 |---|---|
-| [01 – Product](docs/01-product.md) | Scope, the two device modes, what is deliberately not in v1. |
-| [02 – Architecture](docs/02-architecture.md) | Packages, the event log, why every dart stores coordinates. |
-| [03 – Autoscorer](docs/03-autoscorer.md) | The runtime choice (ONNX Runtime Web), the pipeline, the training plan, the accuracy gate. |
-| [04 – Statistics](docs/04-stats.md) | Every stat, with its formula. |
-| [05 – Dual device](docs/05-dual-device.md) | Pairing, WebRTC, signalling. |
-| [06 – Voice](docs/06-voice.md) | Caller out loud, voice-controlled scoring, platform limits. |
-| [07 – Roadmap](docs/07-roadmap.md) | Phases and the gates between them. |
-| [08 – Licensing & data](docs/08-licensing-and-data.md) | What may and may not be used here. Read before importing anything. |
+| [Architecture](docs/architecture.md) | The overview: goals, building blocks, runtime, deployment, the decision log, known debt. Start here. |
+| [Autoscorer](docs/design/autoscorer.md) | The pipeline, the tip model, the data, the accuracy gate. |
+| [Automatic calibration](docs/design/auto-calibration.md) | How the board is found in a photo. |
+| [Camera screens](docs/design/camera-screens.md) | The capture lab and the match's camera badges. |
+| [Game modes](docs/design/game-modes.md) | Every game and drill, with its rules. |
+| [Pairing](docs/design/pairing.md) | Phone as camera, laptop as brain. |
+| [Statistics](docs/design/statistics.md) | Every stat, with its formula. |
+| [Voice](docs/design/voice.md) | The caller, and the plan for scoring by voice. |
+| [Photo contributions](docs/design/photo-contributions.md) | How labelled photos are sent and collected. |
+| [Licensing & data](docs/licensing-and-data.md) | What may and may not be used here. Read before importing anything. |
 
 ## License
 

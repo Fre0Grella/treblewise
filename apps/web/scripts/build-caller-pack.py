@@ -1,7 +1,7 @@
 """
 Builds the caller's clip pack: every phrase the caller says, names apart,
 recorded once with Chatterbox's own voice and given the sound of a caller on a
-microphone (docs/06-voice.md).
+microphone (docs/design/voice.md).
 
     python apps/web/scripts/build-caller-pack.py
 

@@ -6,7 +6,7 @@
  * (what it means). Frames come from two places, the capture lab and a report
  * during a game, and they are the same record either way.
  *
- * Everything stays on the device until it is exported. `docs/08` says so to the
+ * Everything stays on the device until it is exported. `docs/licensing-and-data.md` says so to the
  * user, not just here.
  */
 

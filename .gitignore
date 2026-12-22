@@ -17,7 +17,7 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Datasets and model artefacts: never committed, see docs/08-licensing-and-data.md
+# Datasets and model artefacts: never committed, see docs/licensing-and-data.md
 ml/data/
 # exports from the capture lab: your photographs, never committed
 treblewise-captures-*.zip
