@@ -23,7 +23,9 @@ def load(args: argparse.Namespace, verbose: bool = True) -> list[Sample]:
     samples: list[Sample] = []
     seen: set[str] = set()
     # PowerShell hands "data/oche/*.zip" over unexpanded.
-    paths = [match for pattern in args.oche for match in (sorted(glob.glob(pattern)) or [pattern])]
+    # Newest first (exports carry their date): the first copy of a frame is the
+    # one kept, and a mark may have been corrected since an older export.
+    paths = [match for pattern in args.oche for match in (sorted(glob.glob(pattern), reverse=True) or [pattern])]
     for path in paths:
         loaded, report = load_export(Path(path))
         # The same frame arrives again in every later export; keep it once.
@@ -40,7 +42,7 @@ def load(args: argparse.Namespace, verbose: bool = True) -> list[Sample]:
             print(f"{path}: {report.frames} frames, kept {len(fresh)} new, skipped: {skipped}")
             for problem in report.problems[:5]:
                 print(f"    {problem}")
-    if args.deepdarts:
+    if getattr(args, "deepdarts", None):
         loaded, counts = load_deepdarts(Path(args.deepdarts))
         samples += loaded
         if verbose:

@@ -234,9 +234,12 @@ tomorrow. Nothing is billed.
    lands in train, val or test, and about 1 in 5 is held out: the model card
    reports accuracy on boards that aren't mine.
 
-Later, once contributions come in: a systemd timer for step 1–2, and
-`treblewise_ml.retrain` (the steps of `retrain.ps1`, in Python for the Linux
-server) ending in a draft release.
+Since 2026-12-22 `ml/retrain.sh` on the home server does all of it with one
+command: collect, train, compare with the live model on the same held-out
+photographs, and leave a **draft** release. Publishing stays a person's
+decision (`publish --approve`), because a new model can be worse and the
+held-out set is still small. It needs a GitHub token on the server, limited to
+this repository's contents. A systemd timer may come later.
 
 The home server makes outbound HTTPS calls only. No port opens, and no tunnel
 or GitHub runner is involved.

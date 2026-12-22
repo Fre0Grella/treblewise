@@ -18,11 +18,15 @@ Steps, and who does them:
 3. (you) run the "Publish model" workflow, which validates the file, publishes
    the release and redeploys the app with the model in it:
        gh workflow run model-release.yml -f name=<name>
+
+`--approve` does 2 and 3 for a draft made on another machine (the home server),
+taking the card from the draft's notes. The model goes live.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -39,10 +43,37 @@ def card_sha(card: Path) -> str | None:
     return match.group(1) if match else None
 
 
+def approve(name: str) -> None:
+    def out(*command: str) -> str:
+        return subprocess.run(command, check=True, capture_output=True, encoding="utf-8", cwd=ML.parent).stdout
+
+    if out("git", "branch", "--show-current").strip() != "main":
+        sys.exit("approve from main: the workflow reads the card there")
+    out("git", "pull", "--ff-only")
+    release = json.loads(out("gh", "release", "view", f"model-{name}", "--json", "isDraft,body"))
+    if not release["isDraft"]:
+        sys.exit(f"model-{name} is already published")
+    card = ML / "models" / name / "CARD.md"
+    card.parent.mkdir(parents=True, exist_ok=True)
+    card.write_text(release["body"].replace("\r\n", "\n").rstrip("\n") + "\n", encoding="utf-8", newline="\n")
+    if card_sha(card) is None:
+        sys.exit(f"the draft's notes are not a model card: see {card}")
+    out("git", "add", str(card))
+    if out("git", "status", "--porcelain", "--", str(card)):
+        out("git", "commit", "-m", f"feat(ml): add the model card for {name}", "--", str(card))
+    out("git", "push", "origin", "main")
+    out("gh", "workflow", "run", "model-release.yml", "-f", f"name={name}")
+    print(f"{name} is being checked and published; the site redeploys with it once the checks pass")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--name", required=True)
+    parser.add_argument("--approve", action="store_true", help="publish the draft: commit its card, push, run the workflow")
     args = parser.parse_args()
+    if args.approve:
+        approve(args.name)
+        return
 
     model = ML / "exports" / f"{args.name}.onnx"
     card = ML / "models" / args.name / "CARD.md"

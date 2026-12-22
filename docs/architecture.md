@@ -243,6 +243,7 @@ System-level decisions. Newest last.
 | 2026-10-30 | Find the board with classical vision | No training data needed, and measured on the wires themselves | A trained board-pose model, kept as a fallback for boards in other colours |
 | 2026-12-01 | Photos go to R2 behind a Worker, and the home server pulls them | Nothing at home is exposed, and a budget stops any bill | Nextcloud, GitHub runners |
 | 2026-12-09 | Contributions do not expire in R2 | Collecting is rare, and the storage cap bounds them | 30-day expiry |
+| 2026-12-22 | Retraining ends in a draft release that a person approves | A new model can be worse, and the held-out set is small | Publishing every new model by itself |
 
 ## 10. Risks and technical debt
 

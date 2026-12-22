@@ -27,6 +27,7 @@ import numpy as np
 import torch
 
 from .board import MM_PER_PX, OUT_SIZE, RECT_HALF_MM, RECT_SIZE, STRIDE
+from .collect import ID as CONTRIBUTION
 from .train import load_checkpoint
 from .validate_onnx import SPEC, sha256, validate
 
@@ -45,6 +46,12 @@ def lineage(checkpoint: str | Path) -> list[dict]:
         init = run_args.get("init")  # written relative to ml/, where training runs
         path = None if not init else Path(init) if Path(init).is_absolute() else ML / init
     return chain
+
+
+def without_ids(files: list[str]) -> tuple[list[str], int]:
+    """The exports by name, and how many contributions: the card is public, and an ID is what withdraws one."""
+    exports = [f for f in files if not CONTRIBUTION.match(Path(f).stem)]
+    return exports, len(files) - len(exports)
 
 
 def main() -> None:
@@ -109,6 +116,7 @@ def main() -> None:
     # PowerShell hands "data/oche/*.zip" to training unexpanded, so a run may
     # have recorded the pattern: name the files it matches, not the pattern.
     oche_used = sorted({Path(f).name for link in chain for p in link.get("oche") or [] for f in (glob.glob(p) or [p])})
+    exports_used, contributions = without_ids(oche_used)
     deepdarts_used = any(link.get("deepdarts") for link in chain)
     dartscribe_used = any(link.get("dartscribe") for link in chain)
     init = Path(run_args["init"]).parent.name + "/" + Path(run_args["init"]).name if run_args.get("init") else None
@@ -128,7 +136,8 @@ Dart-tip detector for the treblewise autoscorer (model B, docs/design/autoscorer
 
 ## Training data
 
-- treblewise exports: {', '.join(oche_used) or 'none'}
+- treblewise exports: {', '.join(exports_used) or 'none'}
+- Contributions from players: {contributions}
 - DeepDarts: {'yes — McNally, Vats, Wong, McPhee, *DeepDarts: Modeling Keypoints as Objects for Automatic Scorekeeping in Darts using a Single Camera*, CVPRW 2021. IEEE DataPort, DOI 10.21227/05e7-xs69, CC BY.' if deepdarts_used else 'not used'}
 - dartscribe: {'yes — Ercan Akyürek, *dartscribe* dataset, Hugging Face `geforcefan/dartscribe`, CC BY-SA 4.0 (attribution and share-alike).' if dartscribe_used else 'not used'}
 

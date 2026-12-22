@@ -5,8 +5,8 @@ detector. It takes a photograph, warps the board to a 512² top-down square
 using the calibration you set in the app, and finds each tip on a heatmap. The
 score then comes from where the tip is, by the same geometry the app uses.
 
-Model A (board pose, which would replace the four markers you drag) is not built
-yet. Until it is, the app's manual calibration provides the warp.
+The warp comes from the app's calibration, which finds the board by itself
+([automatic calibration](../docs/design/auto-calibration.md)).
 
 ## Setup (once)
 
@@ -42,7 +42,7 @@ ml/data/dartscribe/  the dartscribe dataset (throws/, boards/): side-view camera
 **Your exports.** In the app: Camera setup → Export. Check them first in
 "Review photographs": a photograph confirmed there is exported with
 `"reviewed": true`, and `--reviewed-only` trains on those alone. Keep every export; later
-ones repeat earlier frames and the loader keeps each frame once. Frames are
+ones repeat earlier frames and the loader keeps each frame once, from the newest. Frames are
 checked on load: a label whose homography or score disagrees with itself is
 rejected, and so is a game report with a dart left unplaced.
 
@@ -174,6 +174,30 @@ aren't yours. A withdrawal is an email with the ID: delete
 `data/contrib/*/<id>.zip`, or, if it hasn't been collected yet,
 `curl -X DELETE -H "authorization: Bearer $TREBLEWISE_CONTRIB_TOKEN" <worker>/admin/contributions/<id>`.
 
+## Retraining on the home server
+
+`./retrain.sh` does the whole round: collects, trains on `data/oche/` and the
+accepted contributions together with dartscribe, scores the new model and the
+live one on the same held-out photographs, and leaves a **draft release** whose
+notes are the model card with both scores. It never publishes.
+
+```sh
+# Once: the full setup above (Linux: .venv/bin/pip), the GitHub CLI, and in data/ and
+# runs/: dartscribe, your newest export, sideview/best.pt and the live model's best.pt.
+# GH_TOKEN is a fine-grained token for this repository only, Contents: read and write.
+read -rsp 'GitHub token: ' T && printf 'GH_TOKEN=%s\n' "$T" >> ~/.config/treblewise/contrib.env; unset T
+
+# Each time. It takes hours and survives closing the terminal.
+git pull && nohup ./retrain.sh > runs/retrain.log 2>&1 &
+tail -f ~/treblewise/ml/runs/retrain.log
+```
+
+Read the scores in the draft, then, on your own computer and on `main`:
+
+```powershell
+python -m treblewise_ml.publish --name tips-v5 --approve   # commits the card, pushes, publishes, redeploys
+```
+
 ## Version 1: DeepDarts only
 
 The first model is trained on DeepDarts alone, before there are enough clean
@@ -267,6 +291,7 @@ board for you.
 | `treblewise_ml/metrics.py` | PCS, per-dart accuracy, error kinds, confidently-wrong |
 | `treblewise_ml/validate_onnx.py` | The browser's contract for an exported model; also run by the release workflow |
 | `treblewise_ml/parity_fixture.py` | Writes the fixture that holds the TypeScript decoder (`packages/core/src/vision/tips.ts`) to this package |
+| `treblewise_ml/retrain.py`, `retrain.sh` | The whole round on the home server, up to a draft release |
 | `treblewise_ml/{train,evaluate,preview,export,publish}.py` | The commands |
 
 ## Licences
