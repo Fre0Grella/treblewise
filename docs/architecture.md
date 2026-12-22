@@ -244,6 +244,9 @@ System-level decisions. Newest last.
 | 2026-12-01 | Photos go to R2 behind a Worker, and the home server pulls them | Nothing at home is exposed, and a budget stops any bill | Nextcloud, GitHub runners |
 | 2026-12-09 | Contributions do not expire in R2 | Collecting is rare, and the storage cap bounds them | 30-day expiry |
 | 2026-12-22 | Retraining ends in a draft release that a person approves | A new model can be worse, and the held-out set is small | Publishing every new model by itself |
+| 2026-12-22 | One account per person, optional; the device keeps its player list | In-person play stays quick, and each match can reach the people who played it ([design](design/accounts-and-sync.md)) | An account per household, everyone signing in at the board |
+| 2026-12-22 | Whole finished matches sync, newest copy wins | One device scores a match, and undo does not survive a merge | CRDT, merging event logs |
+| 2026-12-22 | Move to `treblewise.pages.dev`, a domain at release | Its own storage and a safe session cookie, for free | Staying on `github.io` |
 
 ## 10. Risks and technical debt
 
@@ -255,7 +258,7 @@ System-level decisions. Newest last.
 | The app never asks when it is unsure | A low-confidence dart is scored like any other | Not built |
 | Settle thresholds are reasoned, not measured | A dart missed, or a needless photo | The capture lab shows both numbers live |
 | A dropped phone needs pairing again | An interruption in a match | Reconnecting without a new scan is not built |
-| Data lives on one device | Clearing the browser loses it | Accounts and sync, studied in #60 |
+| Data lives on one device | Clearing the browser loses it | [Accounts and sync](design/accounts-and-sync.md), approved, not built |
 | Trademark search not done | The name might have to change | Before anything is sold |
 
 ## 11. Glossary
@@ -272,7 +275,8 @@ here:
 
 ## Design docs
 
-One per main module: [autoscorer](design/autoscorer.md) ·
+One per main module: [accounts and sync](design/accounts-and-sync.md) ·
+[autoscorer](design/autoscorer.md) ·
 [automatic calibration](design/auto-calibration.md) ·
 [camera screens](design/camera-screens.md) ·
 [game modes](design/game-modes.md) · [pairing](design/pairing.md) ·

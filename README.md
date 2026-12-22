@@ -102,6 +102,7 @@ Plans, not promises. The work itself is in the
 | Doc | What's in it |
 |---|---|
 | [Architecture](docs/architecture.md) | The overview: goals, building blocks, runtime, deployment, the decision log, known debt. Start here. |
+| [Accounts and sync](docs/design/accounts-and-sync.md) | Approved, not built: who an account is for, what syncs, the cost. |
 | [Autoscorer](docs/design/autoscorer.md) | The pipeline, the tip model, the data, the accuracy gate. |
 | [Automatic calibration](docs/design/auto-calibration.md) | How the board is found in a photo. |
 | [Camera screens](docs/design/camera-screens.md) | The capture lab and the match's camera badges. |
