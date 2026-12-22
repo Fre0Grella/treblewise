@@ -126,22 +126,22 @@ async function saveZip() {
 
     <template v-if="frames && frames.length">
       <section class="legal-section">
+        <h2>{{ t.contribute.previewTitle }}</h2>
+        <p>{{ fill(t.contribute.count, { n: crops.length }) }} {{ t.contribute.previewHint }}</p>
+        <ul class="contribute-grid" tabindex="0" :aria-label="t.contribute.previewTitle">
+          <li v-for="{ frame, style } in crops" :key="frame.id">
+            <img :src="urls.get(frame.id)" alt="" loading="lazy" :style="style" />
+          </li>
+        </ul>
+      </section>
+
+      <section class="legal-section">
         <h2>{{ t.contribute.termsTitle }}</h2>
         <ul>
           <li v-for="line in t.contribute.terms" :key="line">{{ line }}</li>
         </ul>
         <label class="contribute-check"><input v-model="agreed" type="checkbox" /> {{ t.contribute.agree }}</label>
         <label class="contribute-check"><input v-model="adult" type="checkbox" /> {{ t.contribute.adult }}</label>
-      </section>
-
-      <section>
-        <h2>{{ t.contribute.previewTitle }}</h2>
-        <p>{{ fill(t.contribute.count, { n: crops.length }) }} {{ t.contribute.previewHint }}</p>
-        <ul class="contribute-grid">
-          <li v-for="{ frame, style } in crops" :key="frame.id">
-            <img :src="urls.get(frame.id)" alt="" loading="lazy" :style="style" />
-          </li>
-        </ul>
       </section>
 
       <div ref="box" />

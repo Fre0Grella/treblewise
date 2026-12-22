@@ -529,6 +529,17 @@ input {
   width: 100%;
 }
 
+/* Not a text field: its own size, so its label sits beside it. */
+input[type='checkbox'] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
 input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -6036,25 +6047,42 @@ input:focus-visible {
 
 /* ---- contribute your photos ---- */
 
-.contribute-check {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  margin-top: var(--space-2);
+/* One column, so the terms, the photographs and Send line up. */
+.screen-contribute > *,
+.screen-contribute .legal-section {
+  width: 100%;
+  max-width: 680px;
 }
 
-.contribute-grid {
+.contribute-check {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 52px;
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  cursor: pointer;
+}
+
+/* Scrolls by itself: hundreds of photographs must not push Send away. */
+.screen-contribute .contribute-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: var(--space-2);
+  max-height: 340px;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
 }
 
-.contribute-grid li {
+.screen-contribute .contribute-grid li {
   position: relative;
   aspect-ratio: 1;
+  margin: 0;
   overflow: hidden;
+  border-radius: var(--radius-md);
 }
 
 .contribute-grid img {
