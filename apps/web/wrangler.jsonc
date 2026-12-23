@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  // The Pages project behind treblewise.pages.dev. functions/ hands /api to the
+  // API's Worker (apps/api), so the app and the API share one address.
+  "name": "treblewise",
+  "pages_build_output_dir": "dist-pages",
+  "compatibility_date": "2026-05-01",
+  "services": [{ "binding": "API", "service": "treblewise-api" }],
+}

@@ -1,6 +1,7 @@
 # Remote matches with live video
 
-Status: **approved** 2026-12-22, not built. The study for issue #61.
+Status: **approved** 2026-12-22. Built: step 1 of the order of work (scores).
+The study for issue #61.
 
 Two friends, each at their own board, play a match and see each other throw.
 
@@ -76,12 +77,13 @@ sequenceDiagram
   participant M as Marco
   participant R as Room
   participant L as Luca
-  M->>R: new match, with the game chosen
+  M->>R: open a room
   R-->>M: code K7M-4QX, and a link with the same code
   L->>R: joins with the link or the code, and a name
   R-->>M: Luca wants to play
   M->>R: Let in
   M->>L: video connects
+  Note over M: chooses the game, with the friend already there
   Note over M,L: who starts: chosen, random, or a bull-off on both boards
   M->>R: a dart
   R-->>L: the dart, on both screens
@@ -126,31 +128,24 @@ The room lives in `apps/api`, the Worker planned in
 A **seat token** is 128 random bits, kept in that browser. It is what lets a
 player back in. The code alone only lets someone ask.
 
-```ts
-// Handled by the room
-type ToRoom =
-  | { type: 'hello'; token?: string; name: string }
-  | { type: 'admit'; yes: boolean }              // host only
-  | { type: 'relay' };                           // the direct path failed
+The messages are typed in `packages/core/src/online.ts`:
 
-type FromRoom =
-  | { type: 'seats'; seats: Seat[] }             // who is here, who is asking
-  | { type: 'refused'; reason: string }
-  | { type: 'relay'; iceServers: RTCIceServer[] | null };  // null: cap reached
+| Message | From | Does |
+| --- | --- | --- |
+| `hello` | A computer | Comes in: with its token, or asking |
+| `admit` | The host | Lets in whoever is asking, or not |
+| `over`, `leave` | Either | The match is over; done with the room, for both |
+| `seat`, `seats`, `refused` | The room | You are in; who is here; why not |
+| `pass` → `passed` | Either, to both | `events`, `undo`, `askCorrection`, `have`, `match`. Never stored |
 
-// Passed to both players in the same order, the sender included; never stored
-type Passed =
-  | { type: 'event'; event: MatchEvent }         // a dart, a correction, the end
-  | { type: 'undo'; eventId: string }
-  | { type: 'bull'; hit: Hit; pos?: Point }      // the bull-off
-  | { type: 'askCorrection'; dartId: string }
-  | { type: 'have'; n: number }                  // on connecting: my copy's number
-  | { type: 'match'; n: number; config: GameConfig; events: MatchEvent[] }
-  | { type: 'signal'; signal: unknown };         // starts the video
-```
+Still to come with the video: `relay` (the direct path failed) and `signal`
+(starts the video). The bull-off on both boards is not built: online, who
+starts is chosen or left to the wheel.
 
 - **The room sets the order.** A computer applies its own dart when the room
   sends it back, so both apply the same changes in the same order.
+- In a match that travels the players are named by their seats. Each computer
+  puts its own player in, and the friend as a guest, out of the statistics.
 - `n` counts those changes. **After a drop the higher `n` is the newer copy**,
   and its owner sends the match. The match waits while someone is away, so the
   two copies cannot grow apart. A dart that never came back is sent again.
@@ -253,7 +248,8 @@ To check with someone qualified before launch; this is not legal advice.
 
 After the move to `treblewise.pages.dev`:
 
-1. The room, code and link: a full match with scores only.
+1. The room, code and link: a full match with scores only. **Done**:
+   `apps/api`, `apps/web/src/online/`.
 2. The player's video, with the relay and its guard.
 3. The board stream, microphone, and coming back after a drop.
 4. With accounts: invite by name, who is online, back in from any computer.

@@ -9,10 +9,15 @@
 
 import type { GameConfig, Hit, Point } from '@treblewise/core';
 import { defineStore } from 'pinia';
+import { computed } from 'vue';
 
 import { hookUpCaller } from '../caller/hookup.js';
+import { playBust } from '../caller/sounds.js';
+import { withFriend } from '../online/copy.js';
+import { createOnline, OFF, openRoom, type OnlineState } from '../online/session.js';
+import { openRoomLink } from '../online/socket.js';
 import type { PairingConnection } from '../pairing/session.js';
-import { DEFAULT_SETTINGS, keepData, listProfiles, loadSettings, type Settings } from '../storage/db.js';
+import { DEFAULT_SETTINGS, getMatch, keepData, listProfiles, loadSettings, putMatch, type Settings, type StoredMatch } from '../storage/db.js';
 import { createLobbySession, recallLobbySession, type LobbySessionState, type PlayMode } from './lobbySession.js';
 import { createMatches, loadMatches, type MatchesState, type ThrowOptions } from './matches.js';
 import { createPlayers, type PlayersState } from './players.js';
@@ -68,36 +73,89 @@ export const useMatchesStore = defineStore('matches', () => {
   const matches = createMatches(refSlice(state), { names: () => useSettingsStore().settings.callNames });
   // The match says what to announce; the caller, if it is on, says it.
   const voice = hookUpCaller(() => useSettingsStore().settings.callerEnabled);
+  /** The online store while the match in play is the one played there: it is changed through the room. */
+  const online = () => {
+    const store = useOnlineStore();
+    return store.playing ? store : null;
+  };
 
   return {
     ...state,
     start(config: GameConfig) {
       void keepData();
       usePlayersStore().played(config.players);
-      matches.start(config);
+      const store = useOnlineStore();
+      if (store.ready && withFriend(config)) store.start(config);
+      else matches.start(config);
     },
-    resume: matches.resume,
+    resume(id: string) {
+      const live = useOnlineStore().match;
+      if (live?.id !== id) return matches.resume(id);
+      matches.show(live);
+      return true;
+    },
+    /** Shows an online match's copy as it is now, and says what is new in it. */
+    show(match: StoredMatch) {
+      const heard = matches.show(match);
+      voice.heard(heard.calls);
+      if (heard.busted && useSettingsStore().settings.soundsEnabled) playBust();
+    },
     remove: matches.remove,
     refreshHistory: matches.refreshHistory,
     /** Whether the dart bust its visit, for the game to play the bust; null when there was no throw. */
     throwDart(hit: Hit, options?: ThrowOptions): { busted: boolean } | null {
+      const store = online();
+      if (store) {
+        const { pos, source = 'manual', confidence } = options ?? {};
+        store.throwDart({ hit, source, ...(pos ? { pos } : {}), ...(confidence !== undefined ? { confidence } : {}) });
+        return null;
+      }
       const appended = matches.throwDart(hit, options);
       if (!appended) return null;
       voice.heard(appended.calls);
       return { busted: appended.busted ?? false };
     },
     correctDart(dartId: string, hit: Hit, pos?: Point) {
+      const store = online();
+      if (store) return store.correctDart(dartId, hit, pos);
       const appended = matches.correctDart(dartId, hit, pos);
       if (appended) voice.heard(appended.calls);
     },
     endMatch() {
-      if (matches.endMatch()) voice.hush();
+      const store = online();
+      if (store) store.endMatch();
+      else if (matches.endMatch()) voice.hush();
     },
     undo() {
-      if (matches.undo()) voice.hush();
+      const store = online();
+      if (store) store.undo();
+      else if (matches.undo()) voice.hush();
     },
     hush: () => voice.hush(),
   };
+});
+
+export const useOnlineStore = defineStore('online', () => {
+  const state = refsOf<OnlineState>(OFF);
+  const online = createOnline(refSlice(state), {
+    connect: openRoomLink,
+    openRoom,
+    save: putMatch,
+    load: getMatch,
+    known: (id) => useMatchesStore().history.some((match) => match.id === id),
+    onChange(match) {
+      const matches = useMatchesStore();
+      const other = matches.match;
+      // A match on this device alone, still going, is not taken off the screen.
+      if (!other || other.id === match.id || other.finished || other.events.length === 0) matches.show(match);
+    },
+  });
+  /** The match in play, when it is the online one. */
+  const playing = computed(() => {
+    const match = state.match.value;
+    return state.room.value && match && useMatchesStore().match?.id === match.id ? match : null;
+  });
+  return { ...state, playing, ...online };
 });
 
 export const useLobbyStore = defineStore('lobby', () => {
@@ -144,4 +202,5 @@ export async function loadStores(): Promise<void> {
   const recalled = recallLobbySession();
   lobby.session = recalled.session;
   lobby.mode = recalled.mode;
+  void useOnlineStore().recall();
 }

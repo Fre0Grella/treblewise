@@ -4,7 +4,7 @@
  * other.
  */
 
-import type { GameConfig, Hit, Matrix3, Point, MatchEvent } from '@treblewise/core';
+import type { GameConfig, Hit, Matrix3, Point, MatchEvent, Seat } from '@treblewise/core';
 
 export interface StoredMatch {
   id: string;
@@ -15,6 +15,15 @@ export interface StoredMatch {
   /** The append-only log. The match state is derived from it, never stored. */
   events: MatchEvent[];
   finished: boolean;
+  /** Played online (online/copy.ts): which player is on this computer, and how many changes this copy has had. */
+  online?: OnlineTag;
+}
+
+export interface OnlineTag {
+  me: string;
+  friend: string;
+  seat: Seat;
+  n: number;
 }
 
 export interface Calibration {

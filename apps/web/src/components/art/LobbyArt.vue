@@ -15,7 +15,7 @@ import Dartboard from '../Dartboard.vue';
 import PairedModeArt from './PairedModeArt.vue';
 import SoloModeArt from './SoloModeArt.vue';
 
-export type LobbyArtKind = 'resume' | 'newGame' | 'pairAgain' | 'camera' | 'review' | 'history' | 'stats' | 'leave';
+export type LobbyArtKind = 'resume' | 'online' | 'newGame' | 'pairAgain' | 'camera' | 'review' | 'history' | 'stats' | 'leave';
 
 defineProps<{ kind: LobbyArtKind }>();
 
@@ -45,6 +45,16 @@ const LANDED = [
       <rect v-bind="LINE" :x="180" :y="222" :width="56" :height="40" :rx="8" :opacity="0.4" />
     </g>
     <text :x="68" :y="249" text-anchor="middle" :font-size="18" font-weight="650" fill="currentColor">T20</text>
+  </svg>
+
+  <!-- Two boards, far apart, and a line between them. -->
+  <svg v-else-if="kind === 'online'" class="lobby-art-svg" viewBox="0 0 400 300">
+    <g v-for="x in [95, 305]" :key="x">
+      <circle v-bind="LINE" :cx="x" :cy="130" :r="70" />
+      <circle v-bind="LINE" :cx="x" :cy="130" :r="42" :opacity="0.45" />
+      <circle v-bind="LINE" :cx="x" :cy="130" :r="9" stroke="var(--accent)" />
+    </g>
+    <path v-bind="LINE" class="lobby-art-pulse" d="M95 225 C 140 275, 260 275, 305 225" stroke="var(--checkout)" />
   </svg>
 
   <div v-else-if="kind === 'newGame'" class="lobby-art-board">

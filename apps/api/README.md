@@ -1,0 +1,28 @@
+# apps/api
+
+The Worker behind `treblewise.pages.dev/api`. Today: rooms for online matches
+(`docs/design/remote-matches.md`). A room is a Durable Object that lets two
+players in and passes their messages on; it stores no darts. D1 only counts
+the rooms opened each day, so the Worker stays in the free tier.
+
+| File | Does |
+| --- | --- |
+| `src/index.ts` | Routes, limits, room codes |
+| `src/room.ts` | One room |
+| `packages/core/src/online.ts` | The messages, shared with the app |
+
+## Running it locally
+
+```sh
+npm run dev --workspace @treblewise/api   # port 8788, with a local database
+npm run dev                               # the app; Vite sends /api to it
+```
+
+To play both sides on one computer, open the second in another browser or a
+private window: a browser holds one seat.
+
+## Deploying
+
+CI deploys it before the site on every push to `main`
+(`.github/workflows/deploy.yml`). The database was made once with
+`wrangler d1 create treblewise-api --jurisdiction eu`.

@@ -69,6 +69,11 @@ export interface GameVisitState {
 export interface GameVisitDeps {
   /** Enters a dart; says whether it bust the visit, when it knows. */
   throwDart: (hit: Hit, options: ThrowOptions) => { busted: boolean } | null | void;
+  /**
+   * Online, the player at this board: only their visits are ever in it. Their
+   * darts can still be in the board while the friend throws at another one.
+   */
+  me?: () => string | null;
 }
 
 export interface GameVisit {
@@ -183,8 +188,20 @@ export function createGameVisit(watcher: BoardWatcher, deps: GameVisitDeps): Gam
     });
   };
 
-  const visitOf = (match: GameSnapshot | null): Visit | null => match?.legs.at(-1)?.visits.at(-1) ?? null;
-  const canThrow = () => snapshot !== null && snapshot.current !== null && snapshot.winnerId === null;
+  const me = () => deps.me?.() ?? null;
+  const visitOf = (match: GameSnapshot | null): Visit | null => {
+    const player = me();
+    if (player === null) return match?.legs.at(-1)?.visits.at(-1) ?? null;
+    for (const leg of [...(match?.legs ?? [])].reverse()) {
+      const visit = [...leg.visits].reverse().find(({ playerId, darts }) => playerId === player && darts.length > 0);
+      if (visit) return visit;
+    }
+    return null;
+  };
+  const canThrow = () =>
+    snapshot !== null && snapshot.current !== null && snapshot.winnerId === null && (me() === null || snapshot.current.playerId === me());
+  /** Something at this board to look for: the next dart, or, online, my darts coming out while the friend throws. */
+  const watching = () => autoscoring && watcher.state().model.status === 'ready' && (canThrow() || current.position === 'held');
 
   function positionOf(visit: Visit | null): VisitPosition {
     if (!snapshot || !visit) return 'closed';
@@ -266,7 +283,8 @@ export function createGameVisit(watcher: BoardWatcher, deps: GameVisitDeps): Gam
   function turnPassed() {
     closed = finishedKey(visitOf(snapshot));
     sync();
-    signal('turn-passed');
+    // Online the friend does not wait for my darts to come out.
+    if (me() === null) signal('turn-passed');
   }
 
   // What the watcher shows (its pull-out phase, a reading, the model) is part
@@ -300,7 +318,9 @@ export function createGameVisit(watcher: BoardWatcher, deps: GameVisitDeps): Gam
       const done = next?.legs.reduce((n, leg) => n + leg.visits.filter((visit) => visit.complete).length, 0) ?? 0;
       const more = visitsDone !== undefined && done > visitsDone;
       visitsDone = done;
-      if (more && !autoscoring && next?.winnerId === null) signal('turn-passed');
+      const player = me();
+      const passed = player === null ? !autoscoring : next?.current?.playerId === player;
+      if (more && passed && next?.winnerId === null) signal('turn-passed');
     },
 
     setAutoscoring(on) {
@@ -317,7 +337,7 @@ export function createGameVisit(watcher: BoardWatcher, deps: GameVisitDeps): Gam
     settle(photo, thumbnail, before) {
       latest = photo;
       publish();
-      if (!autoscoring || watcher.state().model.status !== 'ready' || !canThrow()) {
+      if (!watching()) {
         compareWith(photo);
         return;
       }
@@ -335,14 +355,14 @@ export function createGameVisit(watcher: BoardWatcher, deps: GameVisitDeps): Gam
         // holding the darts again before then would take the early pull back.
         closed = visitOf(snapshot)?.darts[0]?.id ?? null;
         for (let n = 0; n < seen.missed; n += 1) deps.throwDart(MISS, { source: 'auto' });
-        signal('turn-passed');
+        if (me() === null) signal('turn-passed');
       } else if (seen.kind === 'throw') {
         void read(photo);
       }
     },
 
     still(thumbnail) {
-      if (!autoscoring || watcher.state().model.status !== 'ready' || !canThrow()) return;
+      if (!watching()) return;
       if (watcher.still(thumbnail)) turnPassed();
     },
 

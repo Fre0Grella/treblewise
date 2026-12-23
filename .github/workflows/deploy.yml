@@ -90,7 +90,8 @@ jobs:
 
   # The app at treblewise.pages.dev. The token also needs Cloudflare Pages: Edit.
   cloudflare:
-    needs: build
+    # The site's functions hand /api to the API's Worker, which has to be there first.
+    needs: [build, worker]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -112,7 +113,7 @@ jobs:
           fi
           npx -y wrangler@4 pages deploy dist-pages --project-name treblewise --branch main
 
-  # The contributions Worker (apps/contributions): its D1 migrations, then the
+  # The Workers (apps/contributions, apps/api): D1 migrations, then the
   # Worker. Skipped, without failing the site's deploy, until the token is set.
   # The token is scoped to this account's Workers, D1 and R2, and pull requests
   # never see it: this workflow only runs for main.
@@ -126,14 +127,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Deploy the contributions Worker
+      - name: Deploy the Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::warning::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID not set: the contributions Worker was not deployed"
+            echo "::warning::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID not set: the Workers were not deployed"
             exit 0
           fi
           npm ci
           npm run deploy --workspace @treblewise/contributions
+          npm run deploy --workspace @treblewise/api

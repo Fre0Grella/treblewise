@@ -16,7 +16,11 @@ import SpinWheel from './SpinWheel.vue';
 
 type Way = 'choose' | 'bull' | 'wheel';
 
-const props = defineProps<{ players: PlayerConfig[] }>();
+const props = defineProps<{
+  players: PlayerConfig[];
+  /** The two are at different boards: no throwing for the bull at one. */
+  online?: boolean;
+}>();
 /** The players in throwing order once decided; null until then. */
 const order = defineModel<PlayerConfig[] | null>('order', { required: true });
 
@@ -36,7 +40,7 @@ watch(chosen, (now) => {
   if (way.value === 'choose') order.value = now;
 });
 
-const WAYS: Way[] = ['choose', 'bull', 'wheel'];
+const WAYS: Way[] = props.online ? ['choose', 'wheel'] : ['choose', 'bull', 'wheel'];
 const ICONS: Record<Way, IconName> = { choose: 'order', bull: 'bull', wheel: 'wheel' };
 </script>
 

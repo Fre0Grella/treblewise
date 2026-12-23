@@ -1,0 +1,16 @@
+{
+  "name": "@treblewise/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "description": "The Worker behind treblewise.pages.dev/api: rooms for online matches (docs/design/remote-matches.md).",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "npx -y wrangler@4 d1 migrations apply treblewise-api --local && npx -y wrangler@4 dev --port 8788 --var LOCAL:1",
+    "deploy": "npx -y wrangler@4 d1 migrations apply treblewise-api --remote && npx -y wrangler@4 deploy"
+  },
+  "dependencies": {
+    "@treblewise/core": "*"
+  }
+}

@@ -88,6 +88,8 @@ const pwa = VitePWA({
     maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
     // Every address opens the app, as on Pages (src/router/pages.ts).
     navigateFallback: `${base}index.html`,
+    // The API's, on the same address (functions/).
+    navigateFallbackDenylist: [/^\/api\//],
     cleanupOutdatedCaches: true,
     runtimeCaching: [
       {
@@ -111,6 +113,8 @@ const pwa = VitePWA({
 
 export default defineConfig({
   plugins: [vue(), pages(), pwa],
+  // The API in development: `npm run dev --workspace @treblewise/api`.
+  server: { proxy: { '/api': { target: 'http://127.0.0.1:8788', ws: true } } },
   // Absolute: the router uses real paths, and a relative base breaks as soon as
   // an address has two segments.
   base,

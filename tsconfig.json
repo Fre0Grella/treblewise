@@ -3,6 +3,7 @@
   "references": [
     { "path": "./packages/core" },
     { "path": "./apps/web" },
-    { "path": "./apps/contributions" }
+    { "path": "./apps/contributions" },
+    { "path": "./apps/api" }
   ]
 }

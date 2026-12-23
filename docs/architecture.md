@@ -89,10 +89,13 @@ flowchart TB
     ST --> CA[caller]
     ST --> DB[(storage: IndexedDB)]
     CO[contribute]
+    ON[online] --> ST
   end
   web --> core["packages/core<br/>board, rules, statistics, homography, board finder"]
   CO -->|HTTPS| W["apps/contributions<br/>Cloudflare Worker, D1, R2"]
   W --> core
+  ON -->|WebSocket| R["apps/api<br/>Cloudflare Worker, rooms"]
+  R --> core
   ml["ml/: Python, PyTorch"] -->|ONNX model| V
 ```
 
@@ -108,6 +111,7 @@ flowchart TB
 | `apps/web/caller` | Calls the score out loud | [Voice](design/voice.md) |
 | `apps/web/storage` | The only code that touches IndexedDB | [Storage](#storage) |
 | `apps/web/contribute`, `apps/contributions` | Sends labelled photos to train on | [Photo contributions](design/photo-contributions.md) |
+| `apps/web/online`, `apps/api` | A match with a friend at another board: two equal copies, and the room between them | [Remote matches](design/remote-matches.md) |
 | `ml/` | Trains, evaluates and exports the tip model | [ml/README](../ml/README.md) |
 
 ## 6. Runtime
@@ -148,7 +152,7 @@ The phone only sends video, and a full-size photograph when asked. See
 flowchart LR
   push[push to main] --> check[checks:<br/>types, tests, build]
   check --> pages[Cloudflare Pages and GitHub Pages:<br/>app + newest model]
-  check --> worker[Cloudflare Worker:<br/>migrations, then code]
+  check --> worker[Cloudflare Workers:<br/>migrations, then code]
   rel[Publish model workflow] --> check
 ```
 
@@ -229,6 +233,7 @@ locale, never glued together in code.
 | `packages/core` | Vitest: board mapping, busts, finishes, checkouts, geometry on a synthetic camera |
 | `apps/web` | Vitest and Testing Library; the camera modules run on synthetic thumbnails and a fake model |
 | `apps/contributions` | Vitest with a fake bucket and ledger |
+| `apps/api` | Vitest with fake sockets and Node's SQLite |
 | `ml/` | pytest, and a fixture that holds the TypeScript decoder to the Python one |
 | Model accuracy | Not a unit test: an evaluation on held-out photos, see [the gate](design/autoscorer.md#evaluation-and-the-gate) |
 

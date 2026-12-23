@@ -18,13 +18,15 @@ export interface GameVisitInputs {
   /** The camera on, and "autoscorer scores" with it. */
   autoscoring: MaybeRefOrGetter<boolean>;
   calibration: MaybeRefOrGetter<Calibration | null>;
+  /** Online, the player at this board. */
+  me?: () => string | null;
 }
 
 /** `deps` stand in for the match store's actions, in tests. */
 export function useGameVisit(inputs: GameVisitInputs, deps?: GameVisitDeps) {
   const matches = useMatchesStore();
   const gameVisit = raw(
-    createGameVisit(raw(createBoardWatcher()), deps ?? { throwDart: (hit, options) => matches.throwDart(hit, options) }),
+    createGameVisit(raw(createBoardWatcher()), deps ?? { throwDart: (hit, options) => matches.throwDart(hit, options), me: inputs.me }),
   );
 
   // Before the first render, and in this order: whether a visit just ended

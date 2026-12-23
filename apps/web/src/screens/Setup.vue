@@ -33,6 +33,7 @@ import { computed, ref, shallowRef } from 'vue';
 import { useRouter } from 'vue-router';
 
 import ModeRules from '../components/ModeRules.vue';
+import OnlineBar from '../components/online/OnlineBar.vue';
 import WhoStarts from '../components/order/WhoStarts.vue';
 import Icon from '../components/ui/Icon.vue';
 import ScreenShell from '../components/ui/ScreenShell.vue';
@@ -44,8 +45,9 @@ import { gameSummary, halveTargetsShort } from '../game/modeView.js';
 import { lineupLabel } from '../game/sides.js';
 import { MAX_TEAMS, draftTeams, moveToNext, newDraft, orderTeams, resize, shuffleTeams, type TeamDraft } from '../game/teamDraft.js';
 import { fill, useStrings } from '../i18n/index.js';
+import { friendId } from '../online/copy.js';
 import { PATHS } from '../router/paths.js';
-import { useLobbyStore, useMatchesStore, usePlayersStore } from '../store/stores.js';
+import { useLobbyStore, useMatchesStore, useOnlineStore, usePlayersStore } from '../store/stores.js';
 
 const START_SCORES = [301, 401, 501, 701, 1001];
 const MATCH_MODES: GameMode[] = ['x01', 'cricket', 'aroundTheClock', 'shanghai', 'killer'];
@@ -59,11 +61,17 @@ const router = useRouter();
 const lobby = useLobbyStore();
 const matches = useMatchesStore();
 const players = usePlayersStore();
+const online = useOnlineStore();
+
+/** A game with the friend in the room: the two of them play, and nobody else. */
+const friend = online.ready && online.friend && (!online.match || online.match.finished) ? online.friend.name : null;
 
 /** Who is throwing, in order. Profiles and guests look the same here. */
 // Shallow: the players go into the stored match as they are, and a deep ref
 // would make each one a Vue proxy, which IndexedDB refuses to store.
-const lineup = shallowRef<PlayerConfig[]>([]);
+const lineup = shallowRef<PlayerConfig[]>(
+  friend !== null ? [online.room!.me, { id: friendId(friend), name: friend, temporary: true }] : [],
+);
 const adding = ref<'profile' | 'guest' | null>(null);
 const draftName = ref('');
 const managing = ref(false);
@@ -212,7 +220,8 @@ function begin(inOrder: readonly PlayerConfig[], teams?: TeamConfig[]) {
     });
   const playing = named(inOrder);
   matches.start(configFor(playing.length > 0 ? playing : [{ id: 'guest-solo', name: t.setup.guest, temporary: true }], teams));
-  void router.push(PATHS.game);
+  // Online the match starts once the room hands it back; the online screen then opens it.
+  void router.push(friend === null ? PATHS.game : PATHS.online);
 }
 
 /** The game as set up, for these players in this order, and the teams they make up, if any. */
@@ -302,7 +311,8 @@ const who = computed(() => {
       <button type="button" @click="router.push(PATHS.stats)">{{ t.stats.title }}</button>
     </template>
 
-    <WhoStarts v-if="ordering" v-model:order="order" :players="lineup" />
+    <OnlineBar v-if="friend !== null" />
+    <WhoStarts v-if="ordering" v-model:order="order" :players="lineup" :online="friend !== null" />
 
     <div v-else class="setup-layout">
       <div class="setup-grid">
@@ -310,7 +320,8 @@ const who = computed(() => {
         <section class="panel" :aria-label="t.setup.players">
           <div class="section-head">
             <h2>{{ t.setup.players }}</h2>
-            <Switch v-if="teamsAllowed" v-model="teamsOn" class="teams-switch" :label="t.setup.teams.switch" />
+            <template v-if="friend !== null" />
+            <Switch v-else-if="teamsAllowed" v-model="teamsOn" class="teams-switch" :label="t.setup.teams.switch" />
             <span v-else class="section-note">{{ fill(t.setup.teams.notHere, { game: m.names[mode] }) }}</span>
           </div>
 
@@ -360,6 +371,7 @@ const who = computed(() => {
               <span class="lineup-name">{{ player.name }}</span>
               <span v-if="player.temporary" class="tag">{{ t.setup.guest }}</span>
               <button
+                v-if="friend === null"
                 type="button"
                 class="btn-quiet btn-icon"
                 :aria-label="`${t.setup.removePlayer} ${player.name}`"
@@ -370,7 +382,7 @@ const who = computed(() => {
             </li>
           </ol>
 
-          <div class="bench">
+          <div v-if="friend === null" class="bench">
             <button
               v-for="profile in pickableProfiles"
               :key="profile.id"
@@ -410,7 +422,7 @@ const who = computed(() => {
           </div>
 
 
-          <template v-if="players.profiles.length > 0 || players.sessionGuests.length > 0">
+          <template v-if="friend === null && (players.profiles.length > 0 || players.sessionGuests.length > 0)">
             <button type="button" class="btn-quiet btn-sm manage-toggle" @click="managing = !managing">
               {{ managing ? t.setup.doneManaging : t.setup.manageProfiles }}
             </button>
@@ -658,7 +670,7 @@ const who = computed(() => {
         <span class="setup-summary-game">{{ summary }}</span>
         <span class="setup-summary-who">{{ who }}</span>
       </span>
-      <button type="button" class="btn-primary btn-lg" :disabled="!order" @click="start">{{ t.setup.start }}</button>
+      <button type="button" class="btn-primary btn-lg" :disabled="!order || (friend !== null && !online.ready)" @click="start">{{ t.setup.start }}</button>
     </template>
   </ScreenShell>
 </template>

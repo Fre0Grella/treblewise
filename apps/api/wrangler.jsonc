@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "treblewise-api",
+  "main": "src/index.ts",
+  // Not the newest: `wrangler dev` runs none newer than its own.
+  "compatibility_date": "2026-05-01",
+  // Reached only through the site's functions (apps/web/functions): no address of its own.
+  "workers_dev": false,
+  "d1_databases": [
+    // Made with `wrangler d1 create treblewise-api --jurisdiction eu`.
+    { "binding": "DB", "database_name": "treblewise-api", "database_id": "3d5971d6-3732-46e7-ae0c-6d843446a04b" },
+  ],
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // Calls a minute per IP: opening a room, or a socket coming back again and again.
+  "ratelimits": [{ "name": "CALLS", "namespace_id": "3302", "simple": { "limit": 30, "period": 60 } }],
+}

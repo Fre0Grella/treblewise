@@ -1,0 +1,342 @@
+/**
+ * Playing online: this browser's seat in a room, and its copy of the match
+ * kept equal to the friend's (docs/design/remote-matches.md).
+ *
+ * A change made here is not applied here: it goes to the room, and is applied
+ * when the room hands it back, in the same order on both computers. While
+ * someone is away nothing is taken, so the two copies cannot grow apart. When
+ * both are here again they say how many changes they have had (`have`), and
+ * whoever has fewer is sent the match.
+ */
+
+import { readRoomCode, type FromRoom, type GameConfig, type MatchEvent, type Passed, type PlayerConfig, type Refusal, type Seat } from '@treblewise/core';
+
+import type { StoredMatch } from '../storage/types.js';
+import type { Slice } from '../store/slice.js';
+import { fromMessage, mayUndo, toMessage, withEvent, withUndo, type OnlineMatch } from './copy.js';
+import type { RoomLink, RoomLinkEvents } from './socket.js';
+
+export interface OnlineRoom {
+  code: string;
+  /** What brings this browser back in; null until the host has let it in. */
+  token: string | null;
+  seat: Seat | null;
+  me: PlayerConfig;
+  /** The match being played here, once there is one. */
+  matchId: string | null;
+}
+
+export interface OnlineState {
+  room: OnlineRoom | null;
+  /** The connection to the room is up. */
+  connected: boolean;
+  /** The other player: their name once they are in, and whether they are here. */
+  friend: { name: string; here: boolean } | null;
+  /** Who is asking the host to come in. */
+  asking: string | null;
+  /** Both are here with equal copies: darts can be thrown. */
+  ready: boolean;
+  /** Why the last room was left, or could not be entered. */
+  refused: Refusal | 'busy' | 'offline' | null;
+  /** The dart of mine the friend asks me to check. */
+  asked: string | null;
+  /** The friend's dart I asked them to check, until the match moves on. */
+  sent: string | null;
+  match: OnlineMatch | null;
+}
+
+export const OFF: OnlineState = {
+  room: null,
+  connected: false,
+  friend: null,
+  asking: null,
+  ready: false,
+  refused: null,
+  asked: null,
+  sent: null,
+  match: null,
+};
+
+export interface OnlineDeps {
+  connect(code: string, events: RoomLinkEvents): RoomLink;
+  /** Opens a room on the server. */
+  openRoom(): Promise<{ code: string; token: string } | 'busy' | 'offline'>;
+  save(match: StoredMatch): Promise<unknown>;
+  load(id: string): Promise<StoredMatch | undefined>;
+  /** Whether this device has a match of that id already: the friend's computer must not overwrite it. */
+  known(id: string): boolean;
+  /** This copy changed: by one event, or as a whole. */
+  onChange(match: OnlineMatch): void;
+}
+
+/** What a dart may carry besides its hit: as `ThrowOptions`, without what stays on this device. */
+type DartFields = Pick<Extract<MatchEvent, { type: 'dart.thrown' }>, 'hit' | 'pos' | 'source' | 'confidence'>;
+
+const KEY = 'treblewise.online';
+
+function remember(room: OnlineRoom | null): void {
+  try {
+    if (room?.token) localStorage.setItem(KEY, JSON.stringify(room));
+    else if (!room) localStorage.removeItem(KEY);
+  } catch {
+    // No storage: a reload cannot come back, and the match waits.
+  }
+}
+
+function recalled(): OnlineRoom | null {
+  try {
+    const room = JSON.parse(localStorage.getItem(KEY) ?? 'null') as OnlineRoom | null;
+    return room && readRoomCode(room.code) && room.token && room.me?.id ? room : null;
+  } catch {
+    return null;
+  }
+}
+
+export function createOnline(state: Slice<OnlineState>, deps: OnlineDeps) {
+  let link: RoomLink | null = null;
+  /** Sent and not yet back from the room, oldest first. */
+  let pending: MatchEvent[] = [];
+  /** Thrown since the last message, to go as one: a visit pulled out early is several misses at once. */
+  let outbox: MatchEvent[] = [];
+  /** The round of comparing copies, while it is on. */
+  let round: { sync: string; host?: number; guest?: number } | null = null;
+
+  const pass = (message: Passed) => link?.send({ type: 'pass', message });
+  const setRoom = (room: OnlineRoom | null) => {
+    state.set({ room });
+    remember(room);
+  };
+
+  function apply(match: OnlineMatch) {
+    const { match: was, room } = state.get();
+    state.set({ match, sent: null });
+    if (room && room.matchId !== match.id) setRoom({ ...room, matchId: match.id });
+    if ((was?.finished ?? false) !== match.finished) link?.send({ type: 'over', over: match.finished });
+    void deps.save(match);
+    deps.onChange(match);
+  }
+
+  function ready() {
+    round = null;
+    state.set({ ready: true });
+    // What was on its way when someone dropped goes again, if it still fits.
+    const again = pending;
+    pending = [];
+    again.forEach(add);
+  }
+
+  /** Sends an event, if with what is already on its way it is mine to add. */
+  function add(event: MatchEvent) {
+    const { match, room, ready: on } = state.get();
+    if (!match || !room?.seat || !on) return;
+    let then: OnlineMatch | null = match;
+    for (const next of [...pending, event]) then = then && withEvent(then, room.seat, next);
+    if (!then) return;
+    pending.push(event);
+    if (outbox.push(event) > 1) return;
+    queueMicrotask(() => {
+      pass({ type: 'events', events: outbox });
+      outbox = [];
+    });
+  }
+
+  function onPassed(from: Seat, message: Passed) {
+    const { match, room, ready: on } = state.get();
+    if (!room?.seat) return;
+    const mine = from === room.seat;
+    switch (message.type) {
+      case 'have': {
+        if (!round || message.sync !== round.sync || !Number.isInteger(message.n)) return;
+        round[from] = message.n;
+        const { host, guest } = round;
+        if (host === undefined || guest === undefined) return;
+        if (host === guest) ready();
+        else if ((host > guest ? 'host' : 'guest') === room.seat && match) pass(toMessage(match, round.sync));
+        return;
+      }
+      case 'match': {
+        // After a drop: from whoever had more changes, as many as they said. Otherwise a new game, once the last is over.
+        const newer = round && message.sync === round.sync && message.n === round[from] && message.n === Math.max(round.host ?? 0, round.guest ?? 0);
+        const next = on && !message.sync && message.n === (match?.online.n ?? 0) + 1 && (!match || match.finished);
+        if (!newer && !next) return;
+        if (!(newer && mine)) {
+          const arrived = fromMessage(message, room.seat, room.me);
+          if (!arrived || (arrived.id !== match?.id && deps.known(arrived.id))) return;
+          apply(arrived);
+        }
+        if (newer) ready();
+        return;
+      }
+      case 'events': {
+        if (!on || !Array.isArray(message.events)) return;
+        const ids = new Set(message.events.map((event) => event?.id));
+        if (mine) pending = pending.filter(({ id }) => !ids.has(id));
+        for (const event of message.events) {
+          const now = state.get().match;
+          const changed = now && withEvent(now, from, event);
+          if (!changed) continue;
+          apply(changed);
+          if (event.type === 'dart.corrected' && event.target === state.get().asked) state.set({ asked: null });
+        }
+        return;
+      }
+      case 'undo': {
+        const changed = on && match && withUndo(match, from, message.eventId);
+        if (changed) apply(changed);
+        return;
+      }
+      case 'askCorrection':
+        if (!mine && match?.events.some((event) => event.type === 'dart.thrown' && event.id === message.dartId)) state.set({ asked: message.dartId });
+        return;
+    }
+  }
+
+  /** The match stays, ended where it stands; one with no darts goes nowhere. */
+  function letGo(refused: OnlineState['refused']) {
+    link?.close();
+    link = null;
+    round = null;
+    pending = [];
+    outbox = [];
+    const { match } = state.get();
+    setRoom(null);
+    state.set({ ...OFF, refused });
+    if (!match || match.finished) return;
+    const ended: OnlineMatch = {
+      ...match,
+      finished: true,
+      updatedAt: Date.now(),
+      events: match.events.length ? [...match.events, { type: 'match.ended', id: crypto.randomUUID(), ts: Date.now() }] : [],
+    };
+    if (match.events.length) void deps.save(ended);
+    deps.onChange(ended);
+  }
+
+  function onMessage(message: FromRoom) {
+    const { room, match } = state.get();
+    if (!room) return;
+    switch (message.type) {
+      case 'seat':
+        setRoom({ ...room, seat: message.seat, token: message.token });
+        return;
+      case 'seats': {
+        const friend = room.seat ? message[room.seat === 'host' ? 'guest' : 'host'] : message.host;
+        round = message.sync ? { sync: message.sync } : null;
+        state.set({ friend, asking: message.asking, ready: false });
+        if (message.sync) pass({ type: 'have', sync: message.sync, n: match?.online.n ?? 0 });
+        return;
+      }
+      case 'refused':
+        if (message.reason === 'elsewhere') {
+          // Still ours, in another tab. `use` takes it back.
+          link?.close();
+          link = null;
+          round = null;
+          state.set({ connected: false, ready: false, refused: 'elsewhere' });
+        } else letGo(message.reason);
+        return;
+      case 'passed':
+        onPassed(message.from, message.message);
+        return;
+    }
+  }
+
+  function connect() {
+    const { room } = state.get();
+    if (!room) return;
+    link?.close();
+    state.set({ connected: false, ready: false, refused: null });
+    link = deps.connect(room.code, {
+      onOpen() {
+        const now = state.get().room;
+        state.set({ connected: true });
+        if (now) link?.send({ type: 'hello', name: now.me.name, ...(now.token ? { token: now.token } : {}) });
+      },
+      onDrop() {
+        round = null;
+        state.set({ connected: false, ready: false });
+      },
+      onMessage,
+    });
+  }
+
+  return {
+    /** After a reload: back to the room this browser was in. */
+    async recall() {
+      const room = recalled();
+      if (!room) return;
+      const match = room.matchId ? await deps.load(room.matchId) : undefined;
+      state.set({ ...OFF, room, match: match?.online ? (match as OnlineMatch) : null });
+      connect();
+    },
+
+    /** Opens a room, as its host. */
+    async host(me: PlayerConfig) {
+      state.set({ refused: null });
+      const opened = await deps.openRoom();
+      if (typeof opened === 'string') return state.set({ refused: opened });
+      state.set(OFF);
+      setRoom({ ...opened, seat: 'host', me, matchId: null });
+      connect();
+    },
+
+    /** Asks to come into a friend's room. */
+    join(code: string, me: PlayerConfig) {
+      state.set({ ...OFF, room: { code, token: null, seat: null, me, matchId: null } });
+      connect();
+    },
+
+    /** Takes the seat back from another tab. */
+    use: connect,
+
+    admit: (yes: boolean) => link?.send({ type: 'admit', yes }),
+
+    /** Leaves for good, for both: the match ends where it stands. */
+    leave() {
+      if (state.get().room?.seat) link?.send({ type: 'leave' });
+      letGo(null);
+    },
+
+    /** Starts a game between the two, in this order: `me`, and the friend under any other id. */
+    start(config: GameConfig) {
+      const { room, match, ready: on } = state.get();
+      if (!room?.seat || !on || (match && !match.finished)) return;
+      const online = { me: room.me.id, friend: '', seat: room.seat, n: (match?.online.n ?? 0) + 1 };
+      const next: OnlineMatch = { id: crypto.randomUUID(), createdAt: 0, updatedAt: 0, config, events: [], finished: false, online };
+      pass(toMessage(next));
+    },
+
+    throwDart(dart: DartFields) {
+      add({ type: 'dart.thrown', id: crypto.randomUUID(), ts: Date.now(), ...dart });
+    },
+    correctDart(target: string, hit: DartFields['hit'], pos?: DartFields['pos']) {
+      add({ type: 'dart.corrected', id: crypto.randomUUID(), ts: Date.now(), target, hit, source: 'manual', ...(pos ? { pos } : {}) });
+    },
+    endMatch() {
+      add({ type: 'match.ended', id: crypto.randomUUID(), ts: Date.now() });
+    },
+    undo() {
+      const { match, room, ready: on } = state.get();
+      if (on && match && room?.seat && !pending.length && mayUndo(match, room.seat)) pass({ type: 'undo', eventId: match.events.at(-1)!.id });
+    },
+    askCorrection(dartId: string) {
+      state.set({ sent: dartId });
+      pass({ type: 'askCorrection', dartId });
+    },
+    /** The reason a room was left has been read. */
+    dismiss: () => state.set({ refused: null }),
+    /** The dart asked about is right. */
+    keepDart: () => state.set({ asked: null }),
+  };
+}
+
+/** Opens a room on the server. */
+export async function openRoom(): ReturnType<OnlineDeps['openRoom']> {
+  try {
+    const response = await fetch('/api/rooms', { method: 'POST' });
+    if (response.status === 429 || response.status === 503) return 'busy';
+    return response.ok ? ((await response.json()) as { code: string; token: string }) : 'offline';
+  } catch {
+    return 'offline';
+  }
+}

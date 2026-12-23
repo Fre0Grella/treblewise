@@ -1988,6 +1988,54 @@ input:focus-visible {
 /* A passing note at the foot of the screen ("Saved for training"). */
 /* Its own width, not half the screen's: a fixed box at left 50% is otherwise
    squeezed into what is left of the screen to the right of that. */
+.online-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+}
+
+.online-bar .status-dot {
+  background: var(--live);
+}
+
+.online-bar-wait {
+  background: var(--tint-busy);
+  color: var(--text);
+}
+
+.online-bar-wait .status-dot {
+  background: var(--busy);
+}
+
+.online-bar-ask {
+  background: var(--tonal);
+  color: var(--text);
+}
+
+.online-ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--gap);
+}
+
+.online-code {
+  margin: 0;
+  font-size: clamp(48px, 10vw, 88px);
+  letter-spacing: 0.04em;
+}
+
+.online-link {
+  margin: 0;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
 .moved-notice {
   display: flex;
   flex-wrap: wrap;

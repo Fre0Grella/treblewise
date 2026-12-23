@@ -29,7 +29,7 @@ import ScreenShell from '../components/ui/ScreenShell.vue';
 import { gameName } from '../game/modeView.js';
 import { fill, useStrings } from '../i18n/index.js';
 import { PATHS } from '../router/paths.js';
-import { useLobbyStore, useMatchesStore, useSettingsStore } from '../store/stores.js';
+import { useLobbyStore, useMatchesStore, useOnlineStore, useSettingsStore } from '../store/stores.js';
 
 interface Entry {
   id: LobbyArtKind;
@@ -43,6 +43,7 @@ const router = useRouter();
 const lobby = useLobbyStore();
 const matches = useMatchesStore();
 const settings = useSettingsStore();
+const online = useOnlineStore();
 
 const confirmLeave = ref(false);
 const selectedId = ref<LobbyArtKind | null>(null);
@@ -82,6 +83,14 @@ const standing = computed(() => {
 });
 const battery = computed(() => shownBattery(lobby.phone));
 
+/** Up with the match to resume while there is a room to go back to. */
+const onlineEntry = computed<Entry>(() => ({
+  id: 'online',
+  label: online.room ? t.lobby.onlineBack : t.lobby.online,
+  description: t.lobby.describe.online,
+  run: () => go(PATHS.online),
+}));
+
 // The menu, first entry first: whatever matters most right now leads.
 const entries = computed<Entry[]>(() => [
   ...(paired.value && !phoneLive.value
@@ -100,7 +109,9 @@ const entries = computed<Entry[]>(() => [
   ...(inProgress.value
     ? [{ id: 'resume' as const, label: t.lobby.resume, description: t.lobby.describe.resume, run: () => go(PATHS.game) }]
     : []),
+  ...(online.room ? [onlineEntry.value] : []),
   { id: 'newGame', label: t.lobby.newGame, description: t.lobby.describe.newGame, run: () => go(PATHS.setup) },
+  ...(online.room ? [] : [onlineEntry.value]),
   {
     id: 'camera',
     label: settings.settings.calibration ? t.lobby.camera : t.lobby.cameraFirst,

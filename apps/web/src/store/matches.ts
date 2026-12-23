@@ -66,6 +66,8 @@ export interface MatchesActions {
   /** Deletes a stored match, the one in play included. */
   remove(id: string): Promise<void>;
   refreshHistory(): Promise<void>;
+  /** Puts an online match's copy in play, already saved; what to announce when it is one dart further. */
+  show(match: StoredMatch): Pick<Appended, 'calls' | 'busted'>;
   /** Null when there is no match in play, or it is over. */
   throwDart(hit: Hit, options?: ThrowOptions): Appended | null;
   correctDart(dartId: string, hit: Hit, pos?: Point): Appended | null;
@@ -109,6 +111,19 @@ export function createMatches(state: Slice<MatchesState>, options: MatchesOption
     return { match, snapshot, calls: [] };
   };
 
+  /** What a dart announces; `called` is said first, as the dart itself. */
+  const heard = (before: GameSnapshot, after: GameSnapshot, called: Hit | null): Pick<Appended, 'calls' | 'busted'> => {
+    const busted = bustedBy(before, after);
+    const calls =
+      isX01Snapshot(before) && isX01Snapshot(after)
+        ? announce(before, after, { names: names() })
+        : !isX01Snapshot(before) && !isX01Snapshot(after)
+          ? announceMode(before, after, { names: names() })
+          : [];
+    // A dart that busts is heard as the bust, not as its score.
+    return { calls: [...(called && !busted ? [[strings().caller.hit(called)]] : []), ...calls], busted };
+  };
+
   const refreshHistory = async () => {
     state.set({ history: await listMatches() });
   };
@@ -142,6 +157,15 @@ export function createMatches(state: Slice<MatchesState>, options: MatchesOption
 
     refreshHistory,
 
+    show(match) {
+      const { match: was, snapshot: before } = state.get();
+      const snapshot = reduceGame(match.config, match.events);
+      state.set({ match, snapshot });
+      const event = match.events.at(-1);
+      const oneMore = was?.id === match.id && match.events.length === was.events.length + 1;
+      return oneMore && before && event?.type === 'dart.thrown' ? heard(before, snapshot, event.source === 'auto' ? event.hit : null) : { calls: [] };
+    },
+
     throwDart(hit, options = {}) {
       const { match, snapshot } = state.get();
       if (!match || !snapshot || snapshot.current === null) return null;
@@ -158,18 +182,7 @@ export function createMatches(state: Slice<MatchesState>, options: MatchesOption
       };
 
       const next = commit(match, [...match.events, event]);
-      const busted = bustedBy(snapshot, next.snapshot);
-      // A dart that busts is heard as the bust, not as its score.
-      const called: Call[] = options.call && !busted ? [[strings().caller.hit(hit)]] : [];
-      const before = snapshot;
-      const after = next.snapshot;
-      const calls =
-        isX01Snapshot(before) && isX01Snapshot(after)
-          ? announce(before, after, { names: names() })
-          : !isX01Snapshot(before) && !isX01Snapshot(after)
-            ? announceMode(before, after, { names: names() })
-            : [];
-      return { ...next, calls: [...called, ...calls], busted };
+      return { ...next, ...heard(snapshot, next.snapshot, options.call ? hit : null) };
     },
 
     // A correction and an undo announce nothing.

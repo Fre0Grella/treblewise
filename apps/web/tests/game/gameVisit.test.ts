@@ -64,7 +64,7 @@ const dart = (id: string, value: Hit = T20, pos: Point | null = { x: 0, y: 103 }
  * reads on the next photograph; `thrown` records the darts it enters, and
  * `match` folds them in, as the store would.
  */
-async function setup({ autoscoring = true }: { autoscoring?: boolean } = {}) {
+async function setup({ autoscoring = true, me }: { autoscoring?: boolean; me?: string } = {}) {
   const model = { found: [] as Point[] };
   const newDarts = vi.fn(async (..._args: unknown[]) => model.found.map(detection));
   const watcher = createBoardWatcher({
@@ -81,6 +81,7 @@ async function setup({ autoscoring = true }: { autoscoring?: boolean } = {}) {
       thrown.push({ hit: value, options });
       events = [...events, dartEvent(value, { ts: 0, source: options.source ?? 'manual', ...(options.pos ? { pos: options.pos } : {}) })];
     },
+    ...(me ? { me: () => me } : {}),
   });
   const signals: GameVisitSignal[] = [];
   gameVisit.listen((signal) => signals.push(signal));
@@ -372,5 +373,49 @@ describe('the board watcher, as the game visit keeps it told', () => {
     newDarts.mockClear();
     await settle(DARTS);
     expect(newDarts.mock.calls[0]![4]).toBe(before);
+  });
+});
+
+describe('online, with only my darts in my board', () => {
+  const mine = [dart('a'), dart('b'), dart('c')];
+  const friends = [dart('d'), dart('e'), dart('f')];
+
+  it('holds my visit until my darts are out, however far the friend is, and reads nothing meanwhile', async () => {
+    const { gameVisit, match, settle, model, thrown } = await setup({ me: 'ann' });
+    match([]);
+    await settle(EMPTY);
+    match(mine);
+    await settle(DARTS);
+    match([...mine, ...friends.slice(0, 2)]);
+    expect(gameVisit.state()).toMatchObject({ position: 'held', visit: { playerId: 'ann' } });
+    match([...mine, ...friends]);
+    model.found = [{ x: 0, y: 60 }];
+    await settle(DARTS);
+    expect(thrown).toEqual([]);
+
+    await settle(EMPTY);
+    expect(gameVisit.state().position).toBe('closed');
+    await settle(DARTS);
+    expect(thrown).toHaveLength(1);
+  });
+
+  it('reads no dart while the friend throws', async () => {
+    const { gameVisit, match, settle, model, thrown } = await setup({ me: 'ann' });
+    match(mine);
+    gameVisit.dartsOut();
+    model.found = [{ x: 0, y: 60 }];
+    await settle(EMPTY);
+    await settle(DARTS);
+    expect(thrown).toEqual([]);
+  });
+
+  it('says when it is my turn, not when my darts come out', async () => {
+    const { gameVisit, match, signals } = await setup({ me: 'ann' });
+    match([]);
+    match(mine);
+    gameVisit.dartsOut();
+    expect(signals).toEqual([]);
+    match([...mine, ...friends]);
+    expect(signals).toEqual(['turn-passed']);
   });
 });

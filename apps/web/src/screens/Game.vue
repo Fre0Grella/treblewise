@@ -28,15 +28,17 @@ import ModeRules from '../components/ModeRules.vue';
 import PlayerCard, { type VisitBar } from '../components/PlayerCard.vue';
 import ResultCard, { type ScoreBand } from '../components/ResultCard.vue';
 import VisitSheet, { type SheetVisit } from '../components/VisitSheet.vue';
+import OnlineBar from '../components/online/OnlineBar.vue';
 import Icon from '../components/ui/Icon.vue';
 import Switch from '../components/ui/Switch.vue';
 import { useGameVisit } from '../composables/useGameVisit.js';
+import { useOnlineGame } from '../composables/useOnlineGame.js';
 import { atOche, personName, teamMembers } from '../game/sides.js';
 import { rematchConfig } from '../game/throwOrder.js';
 import { averageColour, difference, usualAverages } from '../game/usualAverage.js';
 import { fill, useStrings } from '../i18n/index.js';
 import { PATHS } from '../router/paths.js';
-import { useLobbyStore, useMatchesStore, useSettingsStore } from '../store/stores.js';
+import { useLobbyStore, useMatchesStore, useOnlineStore, useSettingsStore } from '../store/stores.js';
 import type { GrabbedFrame } from '../vision/camera.js';
 
 const t = useStrings();
@@ -44,6 +46,7 @@ const router = useRouter();
 const matches = useMatchesStore();
 const settings = useSettingsStore();
 const lobby = useLobbyStore();
+const onlineStore = useOnlineStore();
 
 /** id of the dart being corrected, if any: any dart of the leg. */
 const correcting = ref<string | null>(null);
@@ -65,7 +68,9 @@ const { gameVisit, state: visitState } = useGameVisit({
   snapshot: () => matches.snapshot,
   autoscoring,
   calibration: () => settings.settings.calibration,
+  me: () => onlineStore.playing?.online.me ?? null,
 });
+const online = useOnlineGame(() => matches.snapshot, visitState);
 
 // The game visit says when the autoscorer entered a dart and when the turn
 // passes; the sounds are the game's. Decoded now, so the first dart is heard.
@@ -92,8 +97,7 @@ const players = computed(() => (snapshot.value ? sides(snapshot.value.config) : 
 
 // The visit being thrown, or between visits the one just thrown, so its darts
 // stay on the board until the next player throws.
-const visit = computed(() => visitState.value.visit);
-const position = computed(() => visitState.value.position);
+const { visit, position } = online;
 const visitIsCurrent = computed(() => position.value === 'throwing');
 // Held, with the autoscorer scoring: the screen stays on the player who just
 // threw until the darts come out. The score itself has moved on; only what is
@@ -106,14 +110,14 @@ const nameOf = (id: string) => players.value.find((p) => p.id === id)?.name ?? '
 const ocheThrower = computed(() => (holder.value ? (visit.value?.throwerId ?? null) : (current.value?.throwerId ?? null)));
 const personOf = (id: string) => (snapshot.value ? personName(snapshot.value.config, id) : '');
 
-const canReport = computed(() => settings.settings.keepFrames && visitState.value.reportable);
+const canReport = computed(() => settings.settings.keepFrames && visitState.value.reportable && !online.away.value);
 function openReport() {
   correcting.value = null;
   if (canReport.value && !reportOn.value && visitState.value.photo) reportOn.value = visitState.value.photo;
 }
 
 const pick = (id: string) => {
-  correcting.value = correcting.value === id ? null : id;
+  if (online.mayCorrect(id)) correcting.value = correcting.value === id ? null : id;
 };
 
 function record(hit: Hit, pos?: Point) {
@@ -124,6 +128,7 @@ function record(hit: Hit, pos?: Point) {
     correcting.value = null;
     return;
   }
+  if (online.blocked.value) return;
   const thrown = matches.throwDart(hit, pos ? { pos } : {});
   if (settings.settings.soundsEnabled) {
     playThud();
@@ -285,7 +290,7 @@ const heading = computed(() => {
 /** The leg visit by visit, newest first. */
 const sheet = computed<SheetVisit[]>(() => {
   const visits = [...(leg.value?.visits ?? [])].reverse();
-  const reportVisit = visit.value;
+  const reportVisit = visitState.value.visit;
   let lastSeen = false;
   return visits.map((v, index) => {
     const live = !v.complete && !legOver.value;
@@ -509,6 +514,7 @@ const toLobby = () => go(lobby.session ? PATHS.lobby : PATHS.start);
         </button>
       </div>
     </header>
+    <OnlineBar v-if="online.online.value || onlineStore.refused === 'ended'" @correct="(id) => (correcting = id)" />
 
     <div :class="['game-body', { 'game-body-wide': !sheetOn }]">
       <section ref="playersList" :class="['game-players', { 'game-players-many': many }]" :aria-label="t.setup.players">
@@ -538,7 +544,7 @@ const toLobby = () => go(lobby.session ? PATHS.lobby : PATHS.start);
           <h1 :class="['game-heading', { 'game-heading-held': holder, 'game-heading-fix': correcting }]">{{ heading }}</h1>
           <div class="game-visit-tools">
             <button v-if="correcting" type="button" class="btn-quiet" @click="correcting = null">{{ t.game.cancel }}</button>
-            <button type="button" @click="matches.undo()">{{ t.game.undo }}</button>
+            <button type="button" :disabled="!online.canUndo.value" @click="matches.undo()">{{ t.game.undo }}</button>
           </div>
         </div>
 
@@ -563,9 +569,13 @@ const toLobby = () => go(lobby.session ? PATHS.lobby : PATHS.start);
           <button v-if="!sheetOn && canReport" type="button" class="held-mark" @click="openReport">{{ t.game.markPhoto }}</button>
         </div>
 
+        <div v-if="online.mineIn.value" class="held-row">
+          <button type="button" class="held-mark" @click="gameVisit.dartsOut()">{{ t.online.dartsOut }}</button>
+        </div>
+
         <div class="game-entry">
-          <Keypad v-if="keypad" :disabled="finished" :aim="target" @hit="(hit) => record(hit)" />
-          <Dartboard v-else interactive :darts="boardDarts" :target="target" :disabled="finished" @hit="record" />
+          <Keypad v-if="keypad" :disabled="finished || (online.blocked.value && !correcting)" :aim="target" @hit="(hit) => record(hit)" />
+          <Dartboard v-else interactive :darts="boardDarts" :target="target" :disabled="finished || (online.blocked.value && !correcting)" @hit="record" />
         </div>
       </section>
 
@@ -601,7 +611,8 @@ const toLobby = () => go(lobby.session ? PATHS.lobby : PATHS.start);
       <button type="button" class="popover-item" @click="openRules">{{ fill(t.modes.howToPlay, { name: t.modes.names['x01'] }) }}</button>
       <button type="button" class="popover-item" @click="go(PATHS.stats)">{{ t.stats.title }}</button>
       <button v-if="lobby.session" type="button" class="popover-item" @click="go(PATHS.lobby)">{{ t.lobby.back }}</button>
-      <button type="button" class="popover-item" @click="go(PATHS.setup)">{{ t.game.newMatch }}</button>
+      <button v-if="online.online.value" type="button" class="popover-item" @click="go(PATHS.online)">{{ t.online.manage }}</button>
+      <button v-else type="button" class="popover-item" @click="go(PATHS.setup)">{{ t.game.newMatch }}</button>
     </div>
 
     <ModeRules v-if="rulesOn" :mode="'x01'" @close="rulesOn = false" />
@@ -610,7 +621,7 @@ const toLobby = () => go(lobby.session ? PATHS.lobby : PATHS.start);
       v-if="matches.match"
       :match-id="matches.match.id"
       :game-visit="gameVisit"
-      :can-throw="current !== null && !finished"
+      :can-throw="current !== null && !finished && !online.away.value"
       :report="reportOn"
       badge-target="#game-camera-badge"
       :settings-target="menu === 'more' ? '#game-menu-camera' : null"
@@ -632,20 +643,20 @@ const toLobby = () => go(lobby.session ? PATHS.lobby : PATHS.start);
     >
       <template v-if="finished">
         <div class="result-row">
-          <button type="button" class="btn-primary btn-lg result-grow" @click="router.push(PATHS.setup)">{{ t.game.newMatch }}</button>
-          <button type="button" class="btn-lg" @click="rematch">{{ t.game.rematch }}</button>
+          <button type="button" class="btn-primary btn-lg result-grow" :disabled="online.away.value" @click="router.push(PATHS.setup)">{{ t.game.newMatch }}</button>
+          <button type="button" class="btn-lg" :disabled="online.away.value" @click="rematch">{{ t.game.rematch }}</button>
           <button type="button" class="btn-quiet btn-lg" @click="go(PATHS.stats)">{{ t.stats.title }}</button>
           <button type="button" class="btn-quiet btn-lg" @click="toLobby">{{ t.lobby.back }}</button>
         </div>
-        <button type="button" class="btn-quiet btn-sm result-back" @click="matches.undo()">
+        <button type="button" class="btn-quiet btn-sm result-back" :disabled="!online.canUndo.value" @click="matches.undo()">
           {{ snapshot.endedEarly ? t.game.playOn : t.game.undoLast }}
         </button>
       </template>
       <template v-else>
         <button type="button" class="btn-primary btn-xl" @click="nextLeg">{{ fill(t.game.nextLeg, { name: nextName }) }}</button>
         <div class="result-row">
-          <button type="button" class="result-grow" @click="matches.endMatch()">{{ t.game.endHere }}</button>
-          <button type="button" class="btn-quiet" @click="matches.undo()">{{ t.game.undoLast }}</button>
+          <button type="button" class="result-grow" :disabled="online.away.value" @click="matches.endMatch()">{{ t.game.endHere }}</button>
+          <button type="button" class="btn-quiet" :disabled="!online.canUndo.value" @click="matches.undo()">{{ t.game.undoLast }}</button>
         </div>
       </template>
     </ResultCard>

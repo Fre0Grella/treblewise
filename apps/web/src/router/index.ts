@@ -15,6 +15,7 @@ const SCREENS: Record<RouteName, () => Promise<unknown>> = {
   start: () => import('../screens/Start.vue'),
   lobby: () => import('../screens/Lobby.vue'),
   setup: () => import('../screens/Setup.vue'),
+  online: () => import('../screens/Online.vue'),
   history: () => import('../screens/History.vue'),
   match: () => import('../screens/History.vue'),
   stats: () => import('../screens/Stats.vue'),
