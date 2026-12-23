@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/vue';
 import { describe, expect, it, vi } from 'vitest';
+import { createWebHistory } from 'vue-router';
 import { nextTick } from 'vue';
 
 import type { ControlMessage, PairState, PairingConnection } from '@/pairing/session.js';
@@ -123,6 +124,15 @@ describe('the lobby', () => {
     await fireEvent.click(screen.getByRole('button', { name: /^camera$/i }));
     await fireEvent.click(await screen.findByRole('button', { name: /take photos/i }));
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/photos'));
+  });
+
+  it('comes back from a page to the menu that led there', async () => {
+    const { router } = await renderAt('/lobby', () => useLobbyStore().enter('solo'), { history: createWebHistory() });
+    await fireEvent.click(screen.getByRole('button', { name: /^camera$/i }));
+    await fireEvent.click(await screen.findByRole('button', { name: /review/i }));
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/review'));
+    await fireEvent.click(await screen.findByRole('button', { name: /^back/i }));
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/lobby?menu=camera'));
   });
 
   it('says that the board is not found, until it is hidden', async () => {

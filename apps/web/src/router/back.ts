@@ -34,5 +34,10 @@ export function useBack(): () => void {
   const router = useRouter();
   const route = useRoute();
   const lobby = useLobbyStore();
-  return () => void router.push(backTarget(route, lobby.session !== null));
+  return () => {
+    const target = backTarget(route, lobby.session !== null);
+    // The lobby as it was, with the menu that led here still open.
+    if (target === PATHS.lobby && String(router.options.history.state.back).startsWith(`${PATHS.lobby}?`)) router.back();
+    else void router.push(target);
+  };
 }

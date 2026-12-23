@@ -55,7 +55,7 @@ import { useExposure } from '../composables/useExposure.js';
 import { useMarkingSession } from '../composables/useMarkingSession.js';
 import { fill, useStrings } from '../i18n/index.js';
 import { download } from '../lib/download.js';
-import { backTarget } from '../router/back.js';
+import { useBack } from '../router/back.js';
 import { PATHS } from '../router/paths.js';
 import { storageEstimate } from '../storage/db.js';
 import { calibrate, countFrames, deleteFrame, exportFrames, listFrames } from '../storage/frames.js';
@@ -90,6 +90,7 @@ const lobby = useLobbyStore();
 const calibration = computed(() => settings.settings.calibration);
 /** Taking photographs, or here only to find the board. */
 const taking = route.name === 'takePhotos';
+const goBack = useBack();
 const fromGame = computed(() => route.query.from === 'game');
 
 // The camera starts with the lab: there is no setting up before it.
@@ -323,7 +324,7 @@ watch(
   () => marking.value.leaving,
   (leaving) => {
     if (!leaving || leaving.asking) return;
-    if (leaving.exit === 'back') void router.push(backTarget(route, lobby.session !== null));
+    if (leaving.exit === 'back') goBack();
   },
 );
 
