@@ -170,7 +170,12 @@ export const useAccountStore = defineStore('account', () => {
     },
     () => state.account.value && void account.sync(),
   );
-  return { ...state, ...account };
+  /** How many things wait for my answer: people who want to be friends, and those who scored matches with me. */
+  const waiting = computed(() => {
+    const people = state.account.value?.people;
+    return people ? people.contacts.filter(({ rule }) => rule === 'asked').length + people.waiting.length : 0;
+  });
+  return { ...state, waiting, ...account };
 });
 
 export const useOnlineStore = defineStore('online', () => {

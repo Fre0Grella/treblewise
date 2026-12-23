@@ -31,6 +31,7 @@ export type IconName =
   | 'camera'
   | 'info'
   | 'warning'
+  | 'people'
   | 'chevron-right'
   | 'phone'
   | 'computer'
@@ -62,6 +63,7 @@ const PATHS: Record<IconName, string> = {
   expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   shrink: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   signal: 'M4 20v-3M9 20v-7M14 20v-11M19 20V4',
+  people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 14.5a6.5 6.5 0 0 1 3 5.5',
   warning: 'M12 4L2.5 20h19zM12 10v4M12 17v.01',
   'chevron-right': 'M9 6l6 6-6 6',
   phone: 'M8.5 3h7a1.5 1.5 0 0 1 1.5 1.500v15a1.5 1.5 0 0 1-1.5 1.500h-7A1.5 1.5 0 0 1 7 19.500v-15A1.5 1.5 0 0 1 8.5 3zM11 18h2',

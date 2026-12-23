@@ -28,10 +28,6 @@ export interface AccountState {
   /** Why the last sync stopped. */
   trouble: SyncTrouble | null;
   lastSync: number | null;
-  /** Matches someone else scored, waiting for my answer. */
-  waiting: number;
-  /** The linked accounts, read on the account screen. */
-  people: People | null;
 }
 
 export interface Setup {
@@ -42,7 +38,7 @@ export interface Setup {
   twins: { local: Profile; remote: { id: string; name: string } }[];
 }
 
-export const NO_ACCOUNT: AccountState = { account: null, setup: null, syncing: false, trouble: null, lastSync: null, waiting: 0, people: null };
+export const NO_ACCOUNT: AccountState = { account: null, setup: null, syncing: false, trouble: null, lastSync: null };
 
 export interface AccountDeps {
   fetch(path: string, init?: RequestInit): Promise<Response>;
@@ -145,7 +141,6 @@ export function createAccount(state: Slice<AccountState>, deps: AccountDeps) {
       }
       mine.since = page.seq;
       more = page.more;
-      state.set({ waiting: page.waiting });
       await keep({ ...mine });
       if (page.players.length || page.matches.length) await deps.changed();
     }
@@ -195,9 +190,13 @@ export function createAccount(state: Slice<AccountState>, deps: AccountDeps) {
     state.set({ syncing: true });
     try {
       // Someone else may have signed in on this browser: nothing of theirs and mine may mix.
-      if ((await call<Account>('GET', '/api/account')).id !== mine.id) throw new Refused('signed_out');
+      const { id, colour } = await call<Account>('GET', '/api/account');
+      if (id !== mine.id) throw new Refused('signed_out');
+      mine.colour = colour;
       await newIds();
       await pull(mine);
+      mine.people = await call<People>('GET', '/api/people');
+      await keep({ ...mine });
       await push(mine);
       state.set({ trouble: null, lastSync: Date.now() });
       wait = 60_000;
@@ -225,14 +224,16 @@ export function createAccount(state: Slice<AccountState>, deps: AccountDeps) {
       await keep({ ...mine, gone: { ...mine.gone, [kind]: [...mine.gone[kind], onServer(mine.id)] } });
     }).then(sync);
 
-  async function readPeople(): Promise<void> {
-    state.set({ people: await call<People>('GET', '/api/people') });
-  }
+  const readPeople = () =>
+    alone(async () => {
+      const mine = await record();
+      if (mine) await keep({ ...mine, people: await call<People>('GET', '/api/people') });
+    });
   /** Does it, then shows how things stand; null when it was refused or could not be asked. */
-  async function told<T>(method: string, path: string, body: object): Promise<T | null> {
+  async function told<T>(method: string, path: string, body?: object): Promise<T | null> {
     try {
       const said = await call<T>(method, path, body);
-      await readPeople();
+      await readPeople().catch(() => undefined); // it is done all the same
       void sync();
       return said;
     } catch {
@@ -246,8 +247,23 @@ export function createAccount(state: Slice<AccountState>, deps: AccountDeps) {
     /** A code to give: with a player, for their past and future matches; without, to be linked in someone's list. */
     makeCode: async (playerId?: string) => (await told<{ code: string }>('POST', '/api/codes', { playerId }))?.code ?? null,
     useCode: (code: string, playerId?: string) => told<CodeUsed>('POST', `/api/codes/${encodeURIComponent(code)}`, { playerId }),
-    answer: (match: string, say: 'accept' | 'always' | 'refuse') => told('POST', `/api/matches/${encodeURIComponent(match)}/answer`, { say }),
-    setRule: (id: string, rule: Rule) => told('PUT', `/api/people/${id}`, { rule }),
+    /** `say`: what becomes of the matches that wait. `playerId`: who they are in my list. */
+    setRule: (id: string, body: { rule: Rule; say?: 'accept' | 'refuse'; playerId?: string }) => told('PUT', `/api/people/${id}`, body),
+    /** Not friends, or not any more. */
+    part: (id: string) => told('DELETE', `/api/people/${id}`),
+    /** The colour of my flight; false when the server could not be told. */
+    setColour: (colour: number) =>
+      alone(async () => {
+        const mine = await record();
+        if (!mine) return false;
+        try {
+          await call('PUT', '/api/account', { name: mine.name, playerId: mine.playerId, colour });
+        } catch {
+          return false;
+        }
+        await keep({ ...mine, colour });
+        return true;
+      }),
     recall: async () => {
       if (await record()) await sync();
     },

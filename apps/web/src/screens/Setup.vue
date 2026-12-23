@@ -29,12 +29,13 @@ import {
   type PlayerConfig,
   type TeamConfig,
 } from '@treblewise/core';
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import ModeRules from '../components/ModeRules.vue';
 import OnlineBar from '../components/online/OnlineBar.vue';
 import WhoStarts from '../components/order/WhoStarts.vue';
+import Flight from '../components/ui/Flight.vue';
 import Icon from '../components/ui/Icon.vue';
 import ScreenShell from '../components/ui/ScreenShell.vue';
 import Segmented from '../components/ui/Segmented.vue';
@@ -46,8 +47,9 @@ import { lineupLabel } from '../game/sides.js';
 import { MAX_TEAMS, draftTeams, moveToNext, newDraft, orderTeams, resize, shuffleTeams, type TeamDraft } from '../game/teamDraft.js';
 import { fill, useStrings } from '../i18n/index.js';
 import { friendId } from '../online/copy.js';
+import { colourOf } from '../lib/flight.js';
 import { PATHS } from '../router/paths.js';
-import { useLobbyStore, useMatchesStore, useOnlineStore, usePlayersStore } from '../store/stores.js';
+import { useAccountStore, useLobbyStore, useMatchesStore, useOnlineStore, usePlayersStore } from '../store/stores.js';
 
 const START_SCORES = [301, 401, 501, 701, 1001];
 const MATCH_MODES: GameMode[] = ['x01', 'cricket', 'aroundTheClock', 'shanghai', 'killer'];
@@ -57,6 +59,7 @@ const MAX_PLAYERS = 8;
 const LINEUP_COLUMN = 4;
 
 const t = useStrings();
+const account = useAccountStore();
 const router = useRouter();
 const lobby = useLobbyStore();
 const matches = useMatchesStore();
@@ -72,15 +75,8 @@ const friend = online.ready && online.friend && (!online.match || online.match.f
 const lineup = shallowRef<PlayerConfig[]>(
   friend !== null ? [online.room!.me, { id: friendId(friend), name: friend, temporary: true }] : [],
 );
-const adding = ref<'profile' | 'guest' | null>(null);
+const adding = ref(false);
 const draftName = ref('');
-const managing = ref(false);
-/**
- * Names being typed in manage mode. The field cannot write straight through to
- * the profile: the store trims, so a trailing space would be swallowed and
- * "Marco G." could never be typed at all.
- */
-const drafts = ref<Record<string, string>>({});
 
 /**
  * Deciding who throws first (issue #41): after "Start match" with two or more
@@ -160,8 +156,17 @@ const decided = computed(() => (ordering.value && order.value ? order.value : li
 const decidedTeams = computed(() => (playingTeams.value ? orderTeams(teamList.value, decided.value) : undefined));
 
 const inLineup = (id: string) => lineup.value.some((player) => player.id === id);
-const pickableProfiles = computed(() => players.profiles.filter((profile) => !inLineup(profile.id)));
-const pickableGuests = computed(() => players.sessionGuests.filter((guest) => !inLineup(guest.id)));
+const colours = computed(() => Object.fromEntries(players.profiles.map((profile) => [profile.id, colourOf(profile, account.account)])));
+/** Who can still be added: me and my friends, the guests, and the one-time players of this session. */
+const groups = computed(() => {
+  const mine = new Set([account.account?.playerId, ...(account.account?.people?.contacts.map(({ playerId }) => playerId) ?? [])]);
+  const free = players.profiles.filter(({ id }) => !inLineup(id)).map(({ id, name }): PlayerConfig => ({ id, name }));
+  return [
+    { label: t.setup.friends, who: free.filter(({ id }) => mine.has(id)) },
+    { label: t.friends.guests, who: free.filter(({ id }) => !mine.has(id)) },
+    { label: t.setup.guest, who: players.sessionGuests.filter(({ id }) => !inLineup(id)) },
+  ];
+});
 
 function addToLineup(player: PlayerConfig) {
   if (inLineup(player.id) || lineup.value.length >= MAX_PLAYERS) return;
@@ -172,33 +177,33 @@ const dropFromLineup = (id: string) => {
   lineup.value = lineup.value.filter((player) => player.id !== id);
 };
 
-function addGuest(name: string) {
+/** Someone playing once: no name to keep, no statistics. */
+function addTemp() {
   if (lineup.value.length >= MAX_PLAYERS) return;
-  addToLineup(players.addSessionGuest(name.trim() || t.setup.guest));
+  const n = players.sessionGuests.length + 1;
+  addToLineup(players.addSessionGuest(n === 1 ? t.setup.guest : `${t.setup.guest} ${n}`));
 }
 
 async function submitDraft() {
-  if (adding.value === 'profile') {
-    const profile = await players.createProfile(draftName.value);
-    addToLineup({ id: profile.id, name: profile.name });
-  } else if (adding.value === 'guest') {
-    addGuest(draftName.value);
-  }
-  draftName.value = '';
-  adding.value = null;
+  const name = draftName.value;
+  cancelDraft();
+  const profile = await players.createProfile(name);
+  addToLineup({ id: profile.id, name: profile.name });
 }
 
 function cancelDraft() {
-  adding.value = null;
+  adding.value = false;
   draftName.value = '';
 }
 
-function commitDraft(id: string) {
-  const draft = drafts.value[id];
-  const { [id]: _, ...rest } = drafts.value;
-  drafts.value = rest;
-  if (draft !== undefined) void players.renameProfile(id, draft);
-}
+// Renamed or removed in the friends panel: the line-up follows.
+watch(
+  () => players.profiles,
+  (now, before) => {
+    const gone = before.filter(({ id }) => !now.some((one) => one.id === id)).map(({ id }) => id);
+    lineup.value = lineup.value.filter(({ id }) => !gone.includes(id)).map((player) => ({ ...player, name: now.find(({ id }) => id === player.id)?.name ?? player.name }));
+  },
+);
 
 function start() {
   if (!teamsReady.value) return;
@@ -270,16 +275,6 @@ function configFor(playing: PlayerConfig[], teams?: TeamConfig[]): GameConfig {
     case 'countUp':
       return { ...base, legsToWin: 1, mode: 'countUp', rounds: countUpRounds.value };
   }
-}
-
-function removeProfile(id: string) {
-  void players.removeProfile(id);
-  dropFromLineup(id);
-}
-
-function removeGuest(id: string) {
-  players.removeSessionGuest(id);
-  dropFromLineup(id);
 }
 
 /** The bottom bar: what is about to be played, and by whom. */
@@ -368,6 +363,7 @@ const who = computed(() => {
             :style="lineup.length > LINEUP_COLUMN ? { gridTemplateRows: `repeat(${Math.ceil(lineup.length / 2)}, auto)` } : undefined"
           >
             <li v-for="player in lineup" :key="player.id" class="row">
+              <Flight v-if="!player.temporary" :name="player.name" :colour="colours[player.id]" :size="26" />
               <span class="lineup-name">{{ player.name }}</span>
               <span v-if="player.temporary" class="tag">{{ t.setup.guest }}</span>
               <button
@@ -382,80 +378,26 @@ const who = computed(() => {
             </li>
           </ol>
 
+          <template v-if="friend === null">
+            <template v-for="{ label, who } in groups" :key="label">
+              <span v-if="who.length" class="label">{{ label }}</span>
+              <div v-if="who.length" class="bench">
+                <button v-for="player in who" :key="player.id" type="button" class="btn-sm" :aria-label="`${t.setup.addPlayer} ${player.name}`" @click="addToLineup(player)">
+                  <Flight v-if="!player.temporary" :name="player.name" :colour="colours[player.id]" :size="22" />{{ player.name }}
+                </button>
+              </div>
+            </template>
+          </template>
           <div v-if="friend === null" class="bench">
-            <button
-              v-for="profile in pickableProfiles"
-              :key="profile.id"
-              type="button"
-              class="btn-sm"
-              :aria-label="`${t.setup.addPlayer} ${profile.name}`"
-              @click="addToLineup({ id: profile.id, name: profile.name })"
-            >
-              <Icon name="plus" :size="16" />{{ profile.name }}
-            </button>
-            <button
-              v-for="guest in pickableGuests"
-              :key="guest.id"
-              type="button"
-              class="btn-sm"
-              :aria-label="`${t.setup.addPlayer} ${guest.name}`"
-              @click="addToLineup(guest)"
-            >
-              <Icon name="plus" :size="16" />{{ guest.name }} <span class="tag">{{ t.setup.guest }}</span>
-            </button>
-            <button type="button" class="btn-quiet btn-sm" @click="adding = 'profile'">{{ t.setup.newProfile }}</button>
-            <button type="button" class="btn-quiet btn-sm" @click="adding = 'guest'">{{ t.setup.addGuest }}</button>
+            <button type="button" class="btn-quiet btn-sm" @click="adding = true"><Icon name="plus" :size="16" />{{ t.friends.addGuest }}</button>
+            <button type="button" class="btn-quiet btn-sm" @click="addTemp"><Icon name="plus" :size="16" />{{ t.setup.addTemp }}</button>
           </div>
 
           <div v-if="adding" class="field-row">
-            <input
-              v-model="draftName"
-              v-focus
-              :aria-label="adding === 'profile' ? t.setup.newProfile : t.setup.addGuest"
-              :placeholder="adding === 'profile' ? t.setup.namePlaceholder : t.setup.guest"
-              maxlength="40"
-              @keydown.enter="submitDraft"
-            />
-            <button type="button" class="btn-primary" @click="submitDraft">
-              {{ adding === 'profile' ? t.setup.createProfile : t.setup.addForSession }}
-            </button>
+            <input v-model="draftName" v-focus :aria-label="t.friends.addGuest" :placeholder="t.setup.namePlaceholder" maxlength="40" @keydown.enter="submitDraft" />
+            <button type="button" class="btn-primary" @click="submitDraft">{{ t.friends.add }}</button>
             <button type="button" class="btn-quiet" @click="cancelDraft">{{ t.setup.cancel }}</button>
           </div>
-
-
-          <template v-if="friend === null && (players.profiles.length > 0 || players.sessionGuests.length > 0)">
-            <button type="button" class="btn-quiet btn-sm manage-toggle" @click="managing = !managing">
-              {{ managing ? t.setup.doneManaging : t.setup.manageProfiles }}
-            </button>
-
-            <template v-if="managing">
-              <ul class="player-list">
-                <li v-for="profile in players.profiles" :key="profile.id">
-                  <input
-                    :aria-label="`${t.setup.playerName} ${profile.name}`"
-                    :value="drafts[profile.id] ?? profile.name"
-                    maxlength="40"
-                    @input="drafts = { ...drafts, [profile.id]: ($event.target as HTMLInputElement).value }"
-                    @blur="commitDraft(profile.id)"
-                    @keydown.enter="($event.target as HTMLInputElement).blur()"
-                  />
-                  <button type="button" class="btn-danger" @click="removeProfile(profile.id)">
-                    {{ t.setup.deleteProfile }}
-                  </button>
-                </li>
-                <li v-for="guest in players.sessionGuests" :key="guest.id">
-                  <span class="lineup-name">
-                    {{ guest.name }}
-                    <span class="tag">{{ t.setup.guest }}</span>
-                  </span>
-                  <button type="button" class="btn-danger" @click="removeGuest(guest.id)">
-                    {{ t.setup.deleteProfile }}
-                  </button>
-                </li>
-              </ul>
-              <p class="hint">{{ t.setup.manageHelp }}</p>
-            </template>
-          </template>
         </section>
 
         <!-- The game, picked first; then its settings, a row each, the control on the right. -->

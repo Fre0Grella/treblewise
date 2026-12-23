@@ -36,9 +36,9 @@ From their FAQs and store pages, read on 2026-12-22; the apps were not tried.
 
 | | Where they live | Statistics | Can become an account |
 | --- | --- | --- | --- |
-| **Guest** | This session only | No | No |
-| **Player** | The device's list, as today | On this device | Yes, by claiming |
-| **Linked player** | The device's list, linked to an account | On this device, and in their account | Already is |
+| **Temp** | This session only | No | No |
+| **Guest** | The device's list | On this device | Yes, by claiming |
+| **Friend** | The device's list, linked to an account | On this device, and in their account | Already is |
 
 Signing in asks "which player is you?" and uploads the device's finished
 matches.
@@ -50,7 +50,7 @@ Both need the two people to be signed in, once. After that it works offline.
 | | Claim | Friend |
 | --- | --- | --- |
 | When | Luca has played on Marco's phone and now signs up | Luca already has an account |
-| How | Marco's phone shows a code for the player "Luca"; Luca enters it | Luca's app shows a code or QR; Marco's phone reads it |
+| How | Marco opens the guest "Luca", Connect; Luca scans the QR or types the code | Luca shares a link, QR or code; Marco opens it, says which guest Luca is, and Luca accepts |
 | Past matches | Go to Luca's account | None |
 | New matches | Accepted by themselves | Luca is asked |
 
@@ -74,7 +74,11 @@ flowchart TD
 - A refused match stays in Marco's history with Luca's name on it. The app does
   not tell Marco.
 - Luca can change the rule, or unlink, at any time.
-- Notices appear in the app when it opens.
+- What waits is in the friends panel (top right, `FriendsPanel.vue`), one line
+  per person who scored. The panel holds friends (with an account) and guests
+  (without); a person is in one of the two.
+- A friend request comes first: the matches of someone not yet accepted wait
+  behind it (`contacts.rule = 'asked'`). Refusing removes the link both ways.
 
 ## What syncs
 
@@ -146,9 +150,9 @@ which are anonymous.
 | `PUT`, `DELETE /api/matches/:id` | Store a match; take it out of your history |
 | `PUT`, `DELETE /api/players/:id` | The same for a player on your list |
 | `POST /api/codes`, `POST /api/codes/:code` | Make a claim or friend code; use one |
-| `GET /api/people` | Who is linked, by which rule, and the matches to answer |
-| `POST /api/matches/:id/answer` | Accept or refuse |
-| `PUT /api/people/:id` | Set the rule: ask, always, blocked |
+| `GET /api/people` | Friends and requests, by which rule, and how many matches of whom wait |
+| `PUT /api/people/:id` | Accept a friend, set the rule (ask, always, blocked), answer the matches that wait |
+| `DELETE /api/people/:id` | Refuse a friend, or stop being friends |
 | `GET`, `PUT`, `DELETE /api/account` | Who is signed in; which player is them; erase everything |
 
 ```sql
@@ -240,7 +244,7 @@ To check with someone qualified before launch; this is not legal advice.
 - **Controller:** the maintainer. The privacy page needs a name and a contact.
 - **Data:** email, Google account id, matches, contacts, and the names of the
   players. **Signing in uploads the names of people who have no account**, and
-  the page must say so. Guests are sent as "Guest".
+  the page must say so. Temps are sent as "Guest".
 - **Deleting an account:** at once. Matches others also have stay with them,
   under "Deleted player"; the rest is erased. D1's own backups keep erased data
   for 7 more days (30 on the paid plan), and the page must say that.

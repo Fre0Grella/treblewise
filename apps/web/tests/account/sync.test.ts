@@ -234,6 +234,8 @@ describe('the account', () => {
     const corrected = (await luca.db.getMatch('a'))!;
     expect(corrected).toMatchObject({ updatedAt: 30, events: [{ hit: { sector: 19 } }, {}] });
     expect(corrected.config.players[1]!.id).toBe(me);
+    await phone.account.sync(); // with nothing to send
+    expect(phone.state.account!.people!.contacts).toMatchObject([{ name: 'Luca B' }]);
     expect(luca.state.trouble).toBeNull();
   });
 

@@ -6,10 +6,10 @@
  * Every query names the account of the session, never one the request names.
  */
 
-import { MAX_MATCH_BODY, type Account, type AccountRefusal, type MatchUpload, type SyncPage } from '@treblewise/core';
+import { FLIGHT_COLOURS, MAX_MATCH_BODY, type Account, type AccountRefusal, type MatchUpload, type SyncPage } from '@treblewise/core';
 
 import { spend, type Db } from './budget.js';
-import { answer, leaveOthers, makeCode, people, setRule, spread, STATE, useCode } from './people.js';
+import { leaveOthers, makeCode, part, people, setRule, spread, STATE, useCode } from './people.js';
 
 export interface AccountsEnv {
   DB: Db;
@@ -39,6 +39,7 @@ export const LIMITS = {
   pageBytes: 1_000_000,
 } as const;
 
+const FLIGHTS = Array.from({ length: FLIGHT_COLOURS }, (_, i) => i);
 const SESSION_MS = 180 * 86_400_000;
 const SESSION = '__Host-session';
 const SIGNING_IN = '__Host-signing-in';
@@ -145,7 +146,7 @@ export async function accountRoute(request: Request, env: AccountsEnv): Promise<
   const hash = await sha256(token);
   const me = await env.DB
     .prepare(
-      `SELECT accounts.id, email, name, player_id, bytes FROM sessions JOIN accounts ON accounts.id = account_id
+      `SELECT accounts.id, email, name, player_id, colour, bytes FROM sessions JOIN accounts ON accounts.id = account_id
        WHERE token_hash = ?1 AND expires_at > ?2`,
     )
     .bind(hash, Date.now())
@@ -158,7 +159,7 @@ export async function accountRoute(request: Request, env: AccountsEnv): Promise<
       await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?1 RETURNING account_id').bind(hash).first();
       return signedOut();
     case 'GET api/account':
-      return Response.json({ id: me.id, email: me.email, name: me.name, playerId: me.player_id } satisfies Account);
+      return Response.json({ id: me.id, email: me.email, name: me.name, playerId: me.player_id, colour: me.colour } satisfies Account);
     case 'DELETE api/account':
       await erase(env.DB, me.id);
       return signedOut();
@@ -175,14 +176,14 @@ export async function accountRoute(request: Request, env: AccountsEnv): Promise<
   if (!(await spend(env.DB, 'account-writes', LIMITS.writesPerDay))) return refuse(503, 'later');
   switch (route) {
     case 'PUT api/account':
-      if (!text(body.name, 200) || !text(body.playerId, 100)) return refuse(400, 'bad_request');
+      if (!text(body.name, 200) || !text(body.playerId, 100) || !(body.colour === undefined || FLIGHTS.includes(body.colour as number))) return refuse(400, 'bad_request');
       await env.DB
         .prepare(
-          `UPDATE accounts SET name = ?2, player_id = ?3,
+          `UPDATE accounts SET name = ?2, player_id = ?3, colour = COALESCE(?4, colour),
              was = CASE WHEN player_id <> ?3 AND json_array_length(was) < 50 THEN json_insert(was, '$[#]', player_id) ELSE was END
            WHERE id = ?1 RETURNING id`,
         )
-        .bind(me.id, body.name, body.playerId).first();
+        .bind(me.id, body.name, body.playerId, body.colour ?? null).first();
       return Response.json({});
     case 'POST api/codes': {
       const made = await makeCode(env.DB, me.id, body.playerId);
@@ -193,10 +194,11 @@ export async function accountRoute(request: Request, env: AccountsEnv): Promise<
       const used = await useCode(env.DB, me.id, id!, body.playerId);
       return used ? Response.json(used) : refuse(404, 'bad_code');
     }
-    case 'POST api/matches/:id/answer':
-      return (await answer(env.DB, me.id, id!, body.say)) ? Response.json({}) : refuse(400, 'bad_request');
     case 'PUT api/people/:id':
-      return (await setRule(env.DB, me.id, id!, body.rule)) ? Response.json({}) : refuse(400, 'bad_request');
+      return (await setRule(env.DB, me.id, id!, body)) ? Response.json({}) : refuse(400, 'bad_request');
+    case 'DELETE api/people/:id':
+      await part(env.DB, me.id, id!);
+      return Response.json({});
     case 'PUT api/players/:id':
       return putPlayer(env.DB, me.id, id!, body.name);
     case 'DELETE api/players/:id':
@@ -222,9 +224,9 @@ const ROUTES = new Set([
   'DELETE api/players/:id',
   'GET api/people',
   'PUT api/people/:id',
+  'DELETE api/people/:id',
   'POST api/codes',
   'POST api/codes/:id',
-  'POST api/matches/:id/answer',
 ]);
 
 interface Me {
@@ -232,6 +234,7 @@ interface Me {
   email: string;
   name: string | null;
   player_id: string | null;
+  colour: number | null;
   bytes: number;
 }
 
@@ -347,7 +350,7 @@ function deleteMatch(db: Db, account: string, id: string): Promise<Response> {
 /** What changed in the account after `since`, a page at a time. */
 async function changes(db: Db, account: string, since: number): Promise<SyncPage> {
   // One batch, so nothing slips in between the number and what it counts.
-  const [now, players, rows, waiting] = await db.batch<Record<string, unknown>>([
+  const [now, players, rows] = await db.batch<Record<string, unknown>>([
     db.prepare('SELECT seq FROM accounts WHERE id = ?1').bind(account),
     db.prepare('SELECT id, name, deleted FROM players WHERE account_id = ?1 AND seq > ?2').bind(account, since),
     db
@@ -356,7 +359,6 @@ async function changes(db: Db, account: string, since: number): Promise<SyncPage
          WHERE account_id = ?1 AND seq > ?2 ORDER BY seq LIMIT ?3`,
       )
       .bind(account, since, LIMITS.pageMatches),
-    db.prepare("SELECT COUNT(*) AS n FROM seats WHERE account_id = ?1 AND state = 'waiting'").bind(account),
   ]);
   const all = rows!.results as { id: string; seq: number; deleted: number; size: number | null }[];
   let bytes = 0;
@@ -379,7 +381,6 @@ async function changes(db: Db, account: string, since: number): Promise<SyncPage
     more,
     players: (players!.results as { id: string; name: string; deleted: number }[]).map((one) => ({ ...one, deleted: one.deleted === 1 })),
     matches,
-    waiting: waiting!.results[0]!.n as number,
   };
 }
 

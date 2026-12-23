@@ -93,10 +93,10 @@ describe('the lobby', () => {
     expect(screen.getByRole('button', { name: /new game/i }).getAttribute('aria-current')).toBe('true');
     expect(art()).toContain('lobby-art-newGame');
 
-    await fireEvent.pointerMove(screen.getByRole('button', { name: /account/i }));
-    expect(title()).toBe('Account');
-    expect(art()).toContain('lobby-art-account');
-    expect(screen.getByRole('button', { name: /account/i }).getAttribute('aria-describedby')).toBe('lobby-desc');
+    await fireEvent.pointerMove(screen.getByRole('button', { name: /settings/i }));
+    expect(title()).toBe('Settings');
+    expect(art()).toContain('lobby-art-settings');
+    expect(screen.getByRole('button', { name: /settings/i }).getAttribute('aria-describedby')).toBe('lobby-desc');
 
     // Arrow keys move the selection and the focus together, and wrap.
     const list = container.querySelector('.lobby-menu ul')!;

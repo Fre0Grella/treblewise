@@ -39,14 +39,13 @@ describe('the app', () => {
     await press(/^local$/i);
     await at('/setup');
 
-    // A profile, which keeps its statistics…
-    await press(/new profile/i);
-    await fireEvent.update(screen.getByLabelText(/new profile/i), 'Marco');
-    await press(/^create$/i);
+    // A guest, who keeps their statistics…
+    await press(/^add a guest$/i);
+    await fireEvent.update(screen.getByLabelText(/add a guest/i, { selector: 'input' }), 'Marco');
+    await press(/^add$/i);
 
-    // …and a guest, who does not.
-    await press(/^guest$/i);
-    await press(/add for this match/i);
+    // …and a temp, who does not.
+    await press(/^temp/i);
 
     // In the line-up (the bottom bar names him too).
     expect(screen.getByText('Marco', { selector: '.lineup-name' })).toBeDefined();
@@ -65,8 +64,8 @@ describe('the app', () => {
     matches.throwDart(hit(20, 'treble'));
 
     expect(await screen.findByText('321')).toBeDefined();
-    // The throw passes to the guest, who is named on the scoreboard like anyone.
-    expect(screen.getByText(/guest to throw/i)).toBeDefined();
+    // The throw passes to the temp, who is named on the scoreboard like anyone.
+    expect(screen.getByText(/temp to throw/i)).toBeDefined();
 
     // And every screen comes back to the lobby during a session.
     await router.push('/stats');

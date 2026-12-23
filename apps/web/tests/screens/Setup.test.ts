@@ -14,54 +14,39 @@ describe('starting a match', () => {
     await saveSetting('profilesSeeded', true);
   });
 
-  it('keeps a guest around for the rest of the session', async () => {
+  it('keeps a temp around for the rest of the session', async () => {
     const { router } = await renderAt('/setup');
-    await press(/^guest$/i);
-    await fireEvent.update(screen.getByLabelText(/guest/i), 'Dave');
-    await press(/add for this match/i);
-    expect(within(screen.getByRole('region', { name: /players/i })).getByText('Dave')).toBeDefined();
+    await press(/^temp/i);
+    expect(within(screen.getByRole('region', { name: /players/i })).getByText('Temp', { selector: '.lineup-name' })).toBeDefined();
 
-    // Back at the setup screen after the leg: Dave is one tap away, not a name
-    // to be typed again, and he is still not a profile.
+    // Back at the setup screen after the leg: one tap away, and still not a profile.
     await router.push('/lobby');
     await router.push('/setup');
-    await press(/add dave/i);
-    expect(within(screen.getByRole('region', { name: /players/i })).getByText('Dave')).toBeDefined();
+    await press(/^add temp$/i);
+    expect(within(screen.getByRole('region', { name: /players/i })).getByText('Temp', { selector: '.lineup-name' })).toBeDefined();
     expect(usePlayersStore().profiles).toEqual([]);
 
     await press(/start match/i);
     const players = useMatchesStore().snapshot!.config.players;
-    expect(players.map((player) => player.name)).toEqual(['Dave']);
+    expect(players.map((player) => player.name)).toEqual(['Temp']);
     expect(players[0]!.temporary).toBe(true);
     // Stored, not only shown: a guest kept as a Vue proxy made IndexedDB
     // refuse the whole match.
     const stored = await listMatches();
-    expect(stored.map((match) => match.config.players.map((player) => player.name))).toEqual([['Dave']]);
+    expect(stored.map((match) => match.config.players.map((player) => player.name))).toEqual([['Temp']]);
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/game'));
   });
 
-  it('lets a profile be renamed to a name with a space in it', async () => {
+  it('follows a guest renamed or removed in the friends panel', async () => {
     await renderAt('/setup');
-    await press(/new profile/i);
-    await fireEvent.update(screen.getByLabelText(/new profile/i), 'Marco');
-    await press(/^create$/i);
-    await press(/manage profiles/i);
-
-    const field = (await screen.findByLabelText(/^name marco$/i)) as HTMLInputElement;
-    // Typed one character at a time: the trailing space must survive, or the
-    // second word can never be started.
-    for (const value of ['Marco ', 'Marco G', 'Marco G.']) {
-      await fireEvent.update(field, value);
-      expect(field.value).toBe(value);
-    }
-    await fireEvent.blur(field);
-
-    await vi.waitFor(() => expect(usePlayersStore().profiles[0]!.name).toBe('Marco G.'));
+    await press(/^add a guest$/i);
+    await fireEvent.update(screen.getByLabelText(/add a guest/i, { selector: 'input' }), 'Marco');
+    await press(/^add$/i);
+    await usePlayersStore().renameProfile('marco', 'Marco G.'); // in the friends panel, over this screen
     // The id is the one made at creation, so the history follows the rename.
     expect(usePlayersStore().profiles[0]!.id).toBe('marco');
 
     // And the match is started under the new name, not the one picked earlier.
-    await press(/done/i);
     await press(/start match/i);
     expect(useMatchesStore().snapshot!.config.players[0]!.name).toBe('Marco G.');
   });
@@ -120,9 +105,10 @@ describe('starting a match', () => {
     async function twoPlayers() {
       const rendered = await renderAt('/setup');
       for (const name of ['Ann', 'Bob']) {
-        await press(/^guest$/i);
-        await fireEvent.update(screen.getByLabelText(/guest/i), name);
-        await press(/add for this match/i);
+        await press(/^add a guest$/i);
+        await fireEvent.update(screen.getByLabelText(/add a guest/i, { selector: 'input' }), name);
+        await press(/^add$/i);
+        await screen.findByText(name, { selector: '.lineup-name' });
       }
       await press(/start match/i);
       return rendered;
@@ -241,15 +227,17 @@ it('keeps the setup behind the rules', async () => {
 describe('playing in teams', () => {
   beforeEach(async () => {
     for (const match of await listMatches()) await deleteMatch(match.id);
+    for (const profile of await listProfiles()) await deleteProfile(profile.id);
     await saveSetting('profilesSeeded', true);
   });
 
   async function fourGuests() {
     const rendered = await renderAt('/setup');
     for (const name of ['Marco', 'Giulia', 'Dave', 'Anna']) {
-      await press(/^guest$/i);
-      await fireEvent.update(screen.getByLabelText(/guest/i), name);
-      await press(/add for this match/i);
+      await press(/^add a guest$/i);
+      await fireEvent.update(screen.getByLabelText(/add a guest/i, { selector: 'input' }), name);
+      await press(/^add$/i);
+      await screen.findByText(name, { selector: '.lineup-name' });
     }
     return rendered;
   }

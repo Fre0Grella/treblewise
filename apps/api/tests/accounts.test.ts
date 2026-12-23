@@ -110,7 +110,6 @@ describe('an account’s matches and players', () => {
     expect(first).toEqual({
       seq: 2,
       more: false,
-      waiting: 0,
       players: [{ id: 'p', name: 'Ann', deleted: false }],
       matches: [{ id: 'm', deleted: false, updatedAt: 5, body: 'AAAA', names: [{ id: 'p', name: 'Ann' }] }],
     });
@@ -206,7 +205,7 @@ describe('other people', () => {
       const response = await who.call(path, 'POST', body);
       return { status: response.status, ...((await response.json()) as { code?: string; linked?: boolean; name?: string; kind?: string }) };
     };
-    const people = async (who: typeof marco) => (await (await who.call('/api/people')).json()) as { contacts: { id: string; name: string; rule: string; playerId: string | null }[]; waiting: { id: string; by: string; names: string[] }[] };
+    const people = async (who: typeof marco) => (await (await who.call('/api/people')).json()) as { contacts: { id: string; name: string; rule: string; playerId: string | null }[]; waiting: { id: string; name: string; matches: number }[] };
     const history = async (who: typeof marco) => {
       const seen: string[] = [];
       for (let since = 0, more = true; more; ) {
@@ -263,31 +262,69 @@ describe('other people', () => {
     expect((await rows('matches')).some(({ id }) => id === 'new')).toBe(false);
   });
 
-  it('a friend is asked about each new match, and never sent the past', async () => {
+  it('a friend is asked first, then about new matches, and never sent the past', async () => {
     const { marco, luca, score, post, people, history } = await both();
     await score('past');
     const { code } = await post(luca, '/api/codes', {});
     expect(await post(marco, `/api/codes/${code}`, {})).toMatchObject({ kind: 'friend', name: 'Luca B', linked: false });
     expect((await post(marco, `/api/codes/${code}`, { playerId: 'm-me' })).status).toBe(404); // that is Marco
     expect(await post(marco, `/api/codes/${code}`, { playerId: 'm-luca' })).toMatchObject({ linked: true });
-    for (const id of ['past', 'one', 'two', 'three']) await score(id, 5);
-    expect(await history(luca)).toEqual([]);
-    expect((await luca.sync()).waiting).toBe(3);
-    expect((await people(luca)).waiting[0]).toMatchObject({ by: 'Marco', names: ['Luca', 'Marco'] });
+    for (const id of ['past', 'one', 'two']) await score(id, 5);
 
-    await post(luca, '/api/matches/one/answer', { say: 'refuse' });
-    expect((await post(luca, '/api/matches/one/answer', { say: 'accept' })).status).toBe(400);
-    await post(luca, '/api/matches/two/answer', { say: 'accept' });
-    expect(await history(luca)).toEqual(['two']);
-    await post(luca, '/api/matches/three/answer', { say: 'always' });
+    // The request comes first; its matches wait behind it.
+    expect((await people(marco)).contacts).toMatchObject([{ name: 'Luca B', rule: 'ask', pending: true, playerId: 'm-luca' }]);
+    expect(await people(luca)).toMatchObject({ contacts: [{ name: 'Marco', rule: 'asked', pending: false, playerId: null }], waiting: [] });
+    const { id } = (await people(luca)).contacts[0]!;
+    const say = async (body: object) => (await luca.call(`/api/people/${id}`, 'PUT', body)).status;
+    expect(await say({ rule: 'asked' })).toBe(400);
+    expect(await say({ rule: 'ask', playerId: 'l-me' })).toBe(400); // that is Luca
+    await luca.call('/api/players/l-marco', 'PUT', { name: 'Marco' });
+    expect(await say({ rule: 'ask', playerId: 'l-marco' })).toBe(200);
+    expect(await people(luca)).toMatchObject({ contacts: [{ rule: 'ask', playerId: 'l-marco' }], waiting: [{ id, name: 'Marco', matches: 2 }] });
+    expect(await history(luca)).toEqual([]);
+
+    await say({ rule: 'ask', say: 'accept' });
+    expect(await history(luca)).toEqual(['one', 'two']);
+    await score('three');
+    await say({ rule: 'ask', say: 'refuse' });
     await score('four');
-    expect(await history(luca)).toEqual(['four', 'three', 'two']);
-    const [marcoToLuca] = (await people(luca)).contacts;
-    await luca.call(`/api/people/${marcoToLuca!.id}`, 'PUT', { rule: 'blocked' });
+    await say({ rule: 'always' });
     await score('five');
-    expect(await history(luca)).toEqual(['four', 'three', 'two']);
-    expect((await luca.sync()).waiting).toBe(0);
-    expect(await history(marco)).toHaveLength(6); // Marco keeps all, and is told nothing
+    expect(await history(luca)).toEqual(['five', 'four', 'one', 'two']);
+    await say({ rule: 'blocked' });
+    await score('six');
+    expect(await history(luca)).toEqual(['five', 'four', 'one', 'two']);
+    expect((await people(luca)).waiting).toEqual([]);
+    expect(await history(marco)).toHaveLength(7); // Marco keeps all, and is told nothing
+  });
+
+  it('parts two people, and leaves everyone else and every accepted match alone', async () => {
+    const { marco, luca, score, post, people, history } = await both();
+    await post(luca, `/api/codes/${(await post(marco, '/api/codes', { playerId: 'm-luca' })).code}`, {});
+    await score('kept');
+    const eve = browser();
+    await eve.signIn('eve');
+    await eve.call('/api/account', 'PUT', { name: 'Eve', playerId: 'e' });
+    const { id } = (await people(luca)).contacts[0]!;
+    await eve.call(`/api/people/${id}`, 'DELETE');
+    expect((await people(marco)).contacts).toHaveLength(1);
+
+    await luca.call(`/api/people/${id}`, 'PUT', { rule: 'ask' });
+    await score('waiting');
+    await luca.call(`/api/people/${id}`, 'DELETE');
+    expect([(await people(marco)).contacts, await people(luca)]).toEqual([[], { contacts: [], waiting: [] }]);
+    await score('after');
+    expect(await history(luca)).toEqual(['kept']);
+    expect((await rows('seats')).filter(({ state }) => state === 'waiting')).toEqual([]);
+  });
+
+  it('keeps the colour picked, and only one of the six', async () => {
+    const { marco } = await both();
+    const colour = async () => ((await (await marco.call('/api/account')).json()) as { colour: number | null }).colour;
+    await marco.call('/api/account', 'PUT', { name: 'Marco', playerId: 'm-me', colour: 0 });
+    await marco.call('/api/account', 'PUT', { name: 'Marco', playerId: 'm-me' }); // an app from before
+    expect(await colour()).toBe(0);
+    expect((await marco.call('/api/account', 'PUT', { name: 'Marco', playerId: 'm-me', colour: 6 })).status).toBe(400);
   });
 
   it('a code is refused when it is old, wrong, or the player is someone already', async () => {

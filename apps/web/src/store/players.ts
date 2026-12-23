@@ -25,9 +25,9 @@ export interface PlayersActions {
   createProfile(name: string): Promise<Profile>;
   /** Renames a profile, keeping its id and so its history. A blank name is ignored. */
   renameProfile(id: string, name: string): Promise<void>;
+  setColour(id: string, colour: number): Promise<void>;
   removeProfile(id: string): Promise<void>;
   addSessionGuest(name: string): PlayerConfig;
-  removeSessionGuest(id: string): void;
   /** The profiles among these players have just started a match. */
   played(players: readonly PlayerConfig[]): void;
 }
@@ -75,6 +75,13 @@ export function createPlayers(state: Slice<PlayersState>, randomIds: () => boole
       if (changed) await putProfile(changed);
     },
 
+    async setColour(id, colour) {
+      const profiles = state.get().profiles.map((profile) => (profile.id === id ? { ...profile, colour } : profile));
+      state.set({ profiles });
+      const changed = profiles.find((profile) => profile.id === id);
+      if (changed) await putProfile(changed);
+    },
+
     async removeProfile(id) {
       await deleteProfile(id);
       state.set({ profiles: state.get().profiles.filter((profile) => profile.id !== id) });
@@ -85,15 +92,11 @@ export function createPlayers(state: Slice<PlayersState>, randomIds: () => boole
       // and `temporary` keeps them out of the statistics for good.
       const guest: PlayerConfig = {
         id: `guest-${Math.random().toString(36).slice(2, 8)}`,
-        name: name.trim() || 'Guest',
+        name: name.trim() || 'Temp',
         temporary: true,
       };
       state.set({ sessionGuests: [...state.get().sessionGuests, guest] });
       return guest;
-    },
-
-    removeSessionGuest(id) {
-      state.set({ sessionGuests: state.get().sessionGuests.filter((guest) => guest.id !== id) });
     },
 
     played(players) {

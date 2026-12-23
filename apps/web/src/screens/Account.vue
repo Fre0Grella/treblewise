@@ -5,9 +5,8 @@
 -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
-import AccountPeople from '../components/AccountPeople.vue';
 import ScreenShell from '../components/ui/ScreenShell.vue';
 import { fill, useStrings } from '../i18n/index.js';
 import { PATHS } from '../router/paths.js';
@@ -15,18 +14,27 @@ import { useAccountStore, useOnlineStore, usePlayersStore } from '../store/store
 
 const t = useStrings();
 const route = useRoute();
+const router = useRouter();
 const account = useAccountStore();
 const players = usePlayersStore();
 const online = useOnlineStore();
 
 const loading = ref(true);
+/** A friend's link has its code after the `#`, which the way to Google and back loses. */
+const FRIEND = 'treblewise-friend';
 onMounted(async () => {
+  const hash = sessionStorage.getItem(FRIEND);
+  sessionStorage.removeItem(FRIEND);
+  if (hash && !route.hash) await router.replace({ path: PATHS.account, query: route.query, hash });
   await account.open();
   loading.value = false;
 });
 
 /** Away to Google, by way of the server, and back here. */
-const signIn = () => location.assign('/auth/google');
+function signIn() {
+  if (route.hash) sessionStorage.setItem(FRIEND, route.hash);
+  location.assign('/auth/google');
+}
 
 const failed = computed(() => (route.query.signin === 'full' ? t.account.noRoom : route.query.signin ? t.account.failed : null));
 
@@ -127,6 +135,7 @@ async function erase() {
     <section v-else class="panel" :aria-label="t.account.signIn">
       <p v-if="failed" class="warning" role="alert">{{ failed }}</p>
       <p v-else-if="account.trouble" class="warning" role="alert">{{ t.account.trouble[account.trouble] }}</p>
+      <p v-if="route.hash"><b>{{ t.friends.fromLink }}</b></p>
       <ul>
         <li v-for="line in t.account.what" :key="line">{{ line }}</li>
       </ul>
@@ -136,6 +145,5 @@ async function erase() {
       </p>
     </section>
 
-    <AccountPeople v-if="account.account && account.trouble !== 'signed_out' && !account.setup && !loading" />
   </ScreenShell>
 </template>

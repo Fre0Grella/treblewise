@@ -85,12 +85,10 @@ describe('the players', () => {
     const other = players.addSessionGuest('');
 
     expect(dave).toMatchObject({ name: 'Dave', temporary: true });
-    expect(other.name).toBe('Guest');
+    expect(other.name).toBe('Temp');
     expect(dave.id).not.toBe(other.id);
     expect(state.get().sessionGuests).toEqual([dave, other]);
     expect(await listProfiles()).toEqual([]);
 
-    players.removeSessionGuest(dave.id);
-    expect(state.get().sessionGuests).toEqual([other]);
   });
 });

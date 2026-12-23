@@ -17,7 +17,7 @@ import { fill, useStrings } from '../i18n/index.js';
 import { isPhone } from '../lib/device.js';
 import { friendId } from '../online/copy.js';
 import { PATHS } from '../router/paths.js';
-import { useLobbyStore, useMatchesStore, useOnlineStore, usePlayersStore, useVideoStore } from '../store/stores.js';
+import { useAccountStore, useLobbyStore, useMatchesStore, useOnlineStore, usePlayersStore, useVideoStore } from '../store/stores.js';
 
 const t = useStrings();
 const router = useRouter();
@@ -31,7 +31,7 @@ const video = useVideoStore();
 const onPhone = isPhone();
 const invite = computed(() => readRoomCode(route.hash));
 
-const who = ref(players.profiles[0]?.id ?? '');
+const who = ref(useAccountStore().account?.playerId ?? players.profiles[0]?.id ?? '');
 const newName = ref('');
 const typed = ref(invite.value ? showRoomCode(invite.value) : '');
 const badCode = ref(false);
@@ -119,7 +119,7 @@ onUnmounted(() => online.room || video.end());
             {{ profile.name }}
           </button>
           <button v-if="players.profiles.length" type="button" :class="['btn-sm', { 'btn-primary': who === '' }]" :aria-pressed="who === ''" @click="who = ''">
-            {{ t.setup.newProfile }}
+            {{ t.account.someoneElse }}
           </button>
         </div>
         <input v-if="who === ''" v-model="newName" :aria-label="t.online.yourName" :placeholder="t.online.yourName" maxlength="40" />

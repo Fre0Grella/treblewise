@@ -4,7 +4,7 @@
  * other.
  */
 
-import type { GameConfig, Hit, Matrix3, Point, MatchEvent, Seat } from '@treblewise/core';
+import type { GameConfig, Hit, Matrix3, Point, MatchEvent, People, Seat } from '@treblewise/core';
 
 export interface StoredMatch {
   id: string;
@@ -113,6 +113,8 @@ export interface Profile {
   name: string;
   createdAt: number;
   lastPlayedAt: number | null;
+  /** Of their dart flight, once picked. Stays on this device. */
+  colour?: number;
 }
 
 export interface Settings {
@@ -178,6 +180,10 @@ export interface AccountRecord {
   players: Record<string, string>;
   /** Deleted here, still to be said to the server. */
   gone: { matches: string[]; players: string[] };
+  /** Of their dart flight. Missing until the first sync since flights exist, as `people` is. */
+  colour?: number | null;
+  /** Friends and what waits, as last read: shown offline too. */
+  people?: People;
 }
 
 export const DEFAULT_SETTINGS: Settings = {

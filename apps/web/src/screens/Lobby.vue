@@ -40,7 +40,7 @@ import { gameName } from '../game/modeView.js';
 import { fill, useStrings } from '../i18n/index.js';
 import { isPhone } from '../lib/device.js';
 import { PATHS } from '../router/paths.js';
-import { useAccountStore, useLobbyStore, useMatchesStore, useOnlineStore, useSettingsStore } from '../store/stores.js';
+import { useLobbyStore, useMatchesStore, useOnlineStore, useSettingsStore } from '../store/stores.js';
 
 interface Entry {
   id: string;
@@ -61,7 +61,6 @@ const lobby = useLobbyStore();
 const matches = useMatchesStore();
 const settings = useSettingsStore();
 const online = useOnlineStore();
-const account = useAccountStore();
 
 const confirmLeave = ref(false);
 const confirmOnline = ref(false);
@@ -163,7 +162,6 @@ const root = computed<Entry[]>(() => [
     entry('contribute', 'review', t.lobby.contribute, PATHS.contribute),
   ]),
   entry('settings', 'settings', t.settings.title, PATHS.settings),
-  entry('account', 'account', account.waiting ? `${t.account.title} (${account.waiting})` : t.account.title, PATHS.account),
   {
     id: 'leave',
     art: 'leave',

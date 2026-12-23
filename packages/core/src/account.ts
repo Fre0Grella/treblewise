@@ -12,7 +12,11 @@ export interface Account {
   name: string | null;
   /** The player of the list who is them, once they said so. */
   playerId: string | null;
+  /** Of their dart flight, 0 to FLIGHT_COLOURS - 1; null until they pick one. */
+  colour: number | null;
 }
+
+export const FLIGHT_COLOURS = 6;
 
 /** A player or a team of a match, with the name the body leaves out. */
 export interface SeatName {
@@ -34,17 +38,28 @@ export interface SyncPage {
   more: boolean;
   players: { id: string; name: string; deleted: boolean }[];
   matches: ({ id: string; deleted: true } | ({ id: string; deleted: false; seat?: string } & MatchUpload))[];
-  /** Matches that others scored, waiting for this player's answer. */
-  waiting: number;
 }
 
 /** What to do with the matches someone else scores with me in them. */
 export type Rule = 'ask' | 'always' | 'blocked';
 
 export interface People {
-  /** The accounts linked with this one. `playerId`: who they are in my list, if they are in it. */
-  contacts: { id: string; name: string; rule: Rule; playerId: string | null }[];
-  waiting: { id: string; at: number; by: string; names: string[] }[];
+  /** The accounts linked with this one. */
+  contacts: Contact[];
+  /** Who scored matches with me that wait for my answer, and how many. */
+  waiting: { id: string; name: string; colour: number | null; matches: number }[];
+}
+
+export interface Contact {
+  id: string;
+  name: string;
+  colour: number | null;
+  /** `asked`: they want to be friends, and I have not answered. */
+  rule: Rule | 'asked';
+  /** They have not answered me yet. */
+  pending: boolean;
+  /** Who they are in my list, if they are in it. */
+  playerId: string | null;
 }
 
 /** What a code was. Not `linked` yet: a friend's, and which of my players they are must be said. */
