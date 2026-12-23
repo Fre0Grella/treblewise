@@ -149,19 +149,19 @@ const lead = computed(() =>
 );
 
 /** The chosen player's legs in the period, oldest first: one point each on the chart. */
-const legPoints = computed<LegPoint[]>(() =>
-  x01Matches.value
-    .flatMap(({ match }, index) =>
-      legStats(snapshots.value[index]!, active.value).map((leg) => ({
-        matchId: match.id,
-        at: leg.at,
-        average: leg.average,
-        checkoutPercent: leg.checkoutPercent,
-      })),
-    )
+const legPoints = computed<LegPoint[]>(() => {
+  let points = 0;
+  let thrown = 0;
+  return x01Matches.value
+    .flatMap(({ match }, index) => legStats(snapshots.value[index]!, active.value).map((leg) => ({ ...leg, matchId: match.id })))
     .filter((leg) => leg.at >= cutoff.value)
-    .sort((a, b) => a.at - b.at),
-);
+    .sort((a, b) => a.at - b.at)
+    .map((leg) => {
+      points += leg.points;
+      thrown += leg.dartsThrown;
+      return { ...leg, soFar: (points / thrown) * 3 };
+    });
+});
 
 const career = computed(() => (active.value ? careerStats(inRange.value, active.value) : null));
 const darts = computed(() => (active.value ? positionedDarts(inRange.value, { playerId: active.value }) : []));
@@ -291,7 +291,7 @@ const doubleBars = computed(() =>
       <div class="stats-grid">
         <section class="panel stats-wide">
           <h2>{{ t.stats.trendTitle }}</h2>
-          <LegTrend v-if="legPoints.length >= 2" :points="legPoints" :reference="career.average" />
+          <LegTrend v-if="legPoints.length >= 2" :points="legPoints" />
           <p v-else class="hint">{{ t.stats.trendNeedsMore }}</p>
         </section>
 

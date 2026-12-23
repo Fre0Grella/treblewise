@@ -21,16 +21,16 @@ const at = (day: number, hour: number) => new Date(2026, 8, day, hour, 5).getTim
 
 // Two legs on the 1st, one on the 5th, two on the 13th.
 const points: LegPoint[] = [
-  { matchId: 'a', at: at(1, 20), average: 40.25, checkoutPercent: 25 },
-  { matchId: 'a', at: at(1, 21), average: 44, checkoutPercent: null },
-  { matchId: 'b', at: at(5, 21), average: 52.5, checkoutPercent: null },
-  { matchId: 'c', at: at(13, 21), average: 34.95, checkoutPercent: 9.09 },
-  { matchId: 'c', at: at(13, 22), average: 38, checkoutPercent: 50 },
+  { matchId: 'a', at: at(1, 20), average: 40.25, checkoutPercent: 25, soFar: 40.25 },
+  { matchId: 'a', at: at(1, 21), average: 44, checkoutPercent: null, soFar: 42.1 },
+  { matchId: 'b', at: at(5, 21), average: 52.5, checkoutPercent: null, soFar: 45.6 },
+  { matchId: 'c', at: at(13, 21), average: 34.95, checkoutPercent: 9.09, soFar: 42.9 },
+  { matchId: 'c', at: at(13, 22), average: 38, checkoutPercent: 50, soFar: 42.6 },
 ];
 
 const show = (shown = points) =>
   render(LegTrend, {
-    props: { points: shown, reference: 42.6 },
+    props: { points: shown },
     global: { plugins: [createAppRouter(createMemoryHistory())] },
   });
 
@@ -47,7 +47,11 @@ describe('the leg by leg chart', () => {
     const { container } = show();
     expect(screen.getByText(/from 5 legs/i)).toBeDefined();
     expect(slider().value).toBe('4');
-    // The period's average is always there; the picked leg's numbers are not.
+    // The average so far climbs and falls with the legs, and ends on the period's.
+    const heights = [...container.querySelector('.leg-trend-so-far')!.getAttribute('d')!.matchAll(/ ([\d.]+)(?= L|$)/g)].map(([, y]) => Number(y));
+    expect(heights[2]).toBeGreaterThan(heights[3]!);
+    expect(heights[3]).toBeLessThan(heights[4]!);
+    // The picked leg's numbers are not there.
     expect(screen.getByText('42.6')).toBeDefined();
     expect(screen.queryByText('38.0')).toBeNull();
     expect(container.querySelector('.leg-trend-cursor')).toBeNull();
@@ -115,7 +119,7 @@ describe('the leg by leg chart', () => {
   it('goes back to the latest leg when the legs change', async () => {
     const { rerender } = show();
     await fireEvent.update(slider(), '0');
-    await rerender({ points: points.slice(0, 3), reference: 46 });
+    await rerender({ points: points.slice(0, 3) });
     expect(slider().value).toBe('2');
   });
 });

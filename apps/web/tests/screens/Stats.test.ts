@@ -77,6 +77,9 @@ describe('the statistics page', () => {
 
     const chart = await screen.findByRole('slider', { name: 'Leg' });
     expect(screen.getByText(/from 2 legs/i)).toBeDefined();
+    // The average so far ends on the period's own.
+    const average = Number(screen.getByText(/3-dart average/i).parentElement!.children[1]!.textContent);
+    expect(document.querySelector('.leg-trend-so-far-label')!.textContent).toBe(average.toFixed(1));
     expect((chart as HTMLInputElement).value).toBe('1');
     // Under the scoring numbers, which are still there.
     const scoring = screen.getByRole('heading', { name: 'Scoring' });

@@ -4811,8 +4811,8 @@ input:focus-visible {
 /* ---------- leg by leg ---------- */
 
 /* Issue #27, after DartsMind's trend: the average as a beige area, the
-   checkout percentage as a green one in front of it, the period's average
-   dotted across, every other day shaded behind them, and, while the chart is
+   checkout percentage as a green one in front of it, the average so far
+   dotted, every other day shaded behind them, and, while the chart is
    in use, a cursor with the picked leg's numbers beside it. */
 .leg-trend {
   display: flex;
@@ -4846,6 +4846,19 @@ input:focus-visible {
 
 .leg-trend-key-average {
   color: var(--accent);
+}
+
+.leg-trend-key-so-far {
+  color: var(--text);
+}
+
+.leg-trend-key-so-far::before {
+  width: 14px;
+  height: 0;
+  border-top: 2px dotted;
+  border-radius: 0;
+  background: none;
+  vertical-align: middle;
 }
 
 .leg-trend-key-checkout {
@@ -4919,9 +4932,10 @@ input:focus-visible {
   stroke-linejoin: round;
 }
 
-.leg-trend-reference {
-  stroke: var(--accent);
-  stroke-width: 1.5;
+.leg-trend-so-far {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
   stroke-dasharray: 2 4;
 }
 
@@ -4931,15 +4945,15 @@ input:focus-visible {
   stroke-dasharray: 2 4;
 }
 
-.leg-trend-reference-label {
+.leg-trend-so-far-label {
   position: absolute;
-  left: var(--space-1);
+  right: var(--space-1);
   transform: translateY(-50%);
   padding: 0 var(--space-1);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--text);
   border-radius: var(--radius-sm);
   background: var(--scrim-badge);
-  color: var(--accent);
+  color: var(--text);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }

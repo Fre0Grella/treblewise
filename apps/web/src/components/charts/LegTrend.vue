@@ -1,7 +1,7 @@
 <!--
   Leg by leg (issue #27): the three-dart average and the checkout percentage
-  of every leg, oldest first, as two areas, with the period's average as a
-  dotted line across. Behind them, the days: every other one shaded and named,
+  of every leg, oldest first, as two areas, with the period's average so far,
+  leg after leg, as a dotted line. Behind them, the days: every other one shaded and named,
   so legs played close together read as close together.
 
   A cursor picks one leg and shows its date and both numbers beside it, only
@@ -29,13 +29,11 @@ export interface LegPoint {
   average: number;
   /** 0–100, or null when no double was thrown at. */
   checkoutPercent: number | null;
+  /** The average of the period up to this leg, drawn dotted. */
+  soFar: number;
 }
 
-const props = defineProps<{
-  points: LegPoint[];
-  /** The average over the whole period, drawn dotted across. */
-  reference: number;
-}>();
+const props = defineProps<{ points: LegPoint[] }>();
 
 const t = useStrings();
 
@@ -83,7 +81,7 @@ const timeOf = (at: number) => {
 
 const chart = computed(() => {
   const { points } = props;
-  const top = Math.max(...points.map((p) => p.average), props.reference, 1) * HEADROOM;
+  const top = Math.max(...points.map((p) => p.average), 1) * HEADROOM;
   const x = (i: number) => (points.length === 1 ? W / 2 : INSET + (i / (points.length - 1)) * (W - 2 * INSET));
   const yAverage = (value: number) => H - (value / top) * H;
   const yCheckout = (value: number | null) => H - ((value ?? 0) / 100) * H * CHECKOUT_SHARE;
@@ -117,7 +115,7 @@ const chart = computed(() => {
     averageLine: line((p) => yAverage(p.average)),
     checkoutArea: area((p) => yCheckout(p.checkoutPercent)),
     checkoutLine: line((p) => yCheckout(p.checkoutPercent)),
-    referenceY: yAverage(props.reference),
+    soFarLine: line((p) => yAverage(p.soFar)),
   };
 });
 
@@ -180,6 +178,7 @@ function release() {
       <span>{{ fill(t.stats.trendFrom, { n: points.length }) }}</span>
       <span class="leg-trend-legend" aria-hidden="true">
         <span class="leg-trend-key leg-trend-key-average">{{ t.stats.trendAverage }}</span>
+        <span class="leg-trend-key leg-trend-key-so-far">{{ t.stats.trendSoFar }}</span>
         <span class="leg-trend-key leg-trend-key-checkout">{{ t.stats.trendCheckout }}</span>
       </span>
     </figcaption>
@@ -206,14 +205,7 @@ function release() {
         <path class="leg-trend-line-average" :d="chart.averageLine" vector-effect="non-scaling-stroke" />
         <path class="leg-trend-area-checkout" :d="chart.checkoutArea" />
         <path class="leg-trend-line-checkout" :d="chart.checkoutLine" vector-effect="non-scaling-stroke" />
-        <line
-          class="leg-trend-reference"
-          :x1="0"
-          :y1="chart.referenceY"
-          :x2="W"
-          :y2="chart.referenceY"
-          vector-effect="non-scaling-stroke"
-        />
+        <path class="leg-trend-so-far" :d="chart.soFarLine" vector-effect="non-scaling-stroke" />
         <line
           v-if="picking"
           class="leg-trend-cursor"
@@ -233,7 +225,7 @@ function release() {
           :style="{ left: left((band.left + band.right) / 2) }"
         >{{ shortDay(band.name) }}</span>
       </template>
-      <span class="leg-trend-reference-label" :style="{ top: down(chart.referenceY) }">{{ reference.toFixed(1) }}</span>
+      <span class="leg-trend-so-far-label" :style="{ top: down(chart.yAverage(points.at(-1)!.soFar)) }">{{ points.at(-1)!.soFar.toFixed(1) }}</span>
       <template v-if="picking">
         <span class="leg-trend-dot leg-trend-dot-average" :style="{ left: left(cursorX), top: down(chart.yAverage(point.average)) }" />
         <span

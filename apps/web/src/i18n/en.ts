@@ -1082,6 +1082,7 @@ export const en = {
     trendTitle: 'Leg by leg',
     trendFrom: 'From {n} legs',
     trendAverage: 'Average',
+    trendSoFar: 'So far',
     trendCheckout: 'Checkout %',
     trendSlider: 'Leg',
     trendReadout: '{date}: average {average}, checkout {checkout}',
