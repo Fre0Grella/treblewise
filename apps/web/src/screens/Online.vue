@@ -27,8 +27,7 @@ const matches = useMatchesStore();
 const lobby = useLobbyStore();
 const video = useVideoStore();
 
-/** Only the new address has the rooms, and a phone alone cannot show the board and the player. */
-const oldAddress = location.hostname === 'fre0grella.github.io';
+/** A phone alone cannot show the board and the player. */
 const onPhone = matchMedia?.('(pointer: coarse) and (max-width: 900px)').matches ?? false;
 const invite = computed(() => readRoomCode(route.hash));
 
@@ -102,10 +101,7 @@ onUnmounted(() => online.room || video.end());
 
 <template>
   <ScreenShell name="online" :title="t.online.title" :lead="t.online.lead" :back-label="lobby.session ? t.lobby.back : undefined">
-    <p v-if="oldAddress" class="panel">
-      <span>{{ t.online.oldAddress }} <a :href="`https://treblewise.pages.dev/online${route.hash}`">treblewise.pages.dev/online</a></span>
-    </p>
-    <p v-else-if="onPhone && !online.room" class="panel">{{ t.online.onPhone }}</p>
+    <p v-if="onPhone && !online.room" class="panel">{{ t.online.onPhone }}</p>
 
     <template v-else-if="!online.room">
       <p v-if="online.refused" class="warning" role="alert">{{ t.online.refusals[online.refused] }}</p>
@@ -204,7 +200,7 @@ onUnmounted(() => online.room || video.end());
 
     <BullOff v-if="bullPlayers" :order="null" :players="bullPlayers" online />
 
-    <section v-if="!oldAddress && (online.room || !onPhone) && online.refused !== 'elsewhere'" class="panel">
+    <section v-if="(online.room || !onPhone) && online.refused !== 'elsewhere'" class="panel">
       <h2>{{ t.online.video.title }}</h2>
       <p class="hint">{{ t.online.video.hint }}</p>
       <OnlineVideo />

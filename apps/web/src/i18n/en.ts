@@ -1435,7 +1435,6 @@ export const en = {
   online: {
     title: 'Play online',
     lead: 'You and a friend, each at your own board. Both see every dart.',
-    oldAddress: 'Playing online works at the new address:',
     onPhone: 'Open this on your computer: online, the phone films the board and the computer shows the match.',
     you: 'You are',
     yourName: 'Your name',
@@ -1513,7 +1512,6 @@ export const en = {
   account: {
     title: 'Account',
     lead: 'Optional. Your matches on every device you sign in to.',
-    oldAddress: 'Accounts work at the new address:',
     loading: 'One moment…',
     what: [
       'Finished matches and players are the same on all your devices, and safe if you lose one.',
@@ -1569,12 +1567,6 @@ export const en = {
       full: 'Your account is full. New matches stay on this device only.',
       signed_out: 'You were signed out. Sign in again to go on syncing.',
     },
-  },
-  /** Shown at the old address only. */
-  moved: {
-    before: 'treblewise has a new address:',
-    after: 'Your matches stay here until you bring them: save them to a file, then load it there.',
-    action: 'Go to Backup',
   },
   /** Two players side by side, as at the end of a leg and in a past match. */
   headToHead: {

@@ -25,7 +25,7 @@ jobs:
       - run: npm run build
         env:
           # The base path and the landing page's canonical address come from it.
-          SITE_URL: https://fre0grella.github.io/treblewise/
+          SITE_URL: https://treblewise.pages.dev/
       # The newest published model release goes into the site itself: the app
       # loads it from its own origin (release downloads send no CORS headers,
       # so a browser could not fetch them directly anyway). The file name
@@ -53,21 +53,16 @@ jobs:
           if [ -f "$card" ] && grep -q "dartscribe: yes" "$card"; then dartscribe=true; fi
           printf '{"name":"%s","file":"%s","sha256":"%s","deepdarts":%s,"dartscribe":%s}\n' "$name" "$file" "$sha" "$deepdarts" "$dartscribe" > apps/web/dist/models/manifest.json
           echo "shipping $tag as models/$file"
+      # The old address, on GitHub Pages: every page of it leads to the new one.
+      - run: cp apps/web/old-address/index.html apps/web/old-address/404.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/web/dist
-      # The new address: the same app, built to be served from the root.
-      - name: Build for treblewise.pages.dev
-        run: |
-          npm run build --workspace @treblewise/web -- --outDir dist-pages
-          if [ -d apps/web/dist/models ]; then cp -r apps/web/dist/models apps/web/dist-pages/; fi
-        env:
-          SITE_URL: https://treblewise.pages.dev/
+          path: apps/web/old-address
       - uses: actions/upload-artifact@v4
         with:
           name: treblewise-pages
-          path: apps/web/dist-pages
+          path: apps/web/dist
           retention-days: 1
 
   deploy:

@@ -19,11 +19,9 @@ const account = useAccountStore();
 const players = usePlayersStore();
 const online = useOnlineStore();
 
-/** Accounts live at the new address only. */
-const oldAddress = location.hostname === 'fre0grella.github.io';
 const loading = ref(true);
 onMounted(async () => {
-  if (!oldAddress) await account.open();
+  await account.open();
   loading.value = false;
 });
 
@@ -81,10 +79,7 @@ async function erase() {
 
 <template>
   <ScreenShell name="account" :title="t.account.title" :lead="t.account.lead">
-    <p v-if="oldAddress" class="panel">
-      <span>{{ t.account.oldAddress }} <a href="https://treblewise.pages.dev/account">treblewise.pages.dev/account</a></span>
-    </p>
-    <p v-else-if="loading && !account.account" class="hint" role="status">{{ t.account.loading }}</p>
+    <p v-if="loading && !account.account" class="hint" role="status">{{ t.account.loading }}</p>
 
     <section v-else-if="account.setup" class="panel" :aria-label="t.account.who">
       <p v-if="online.room" class="warning">{{ t.account.onlineFirst }}</p>

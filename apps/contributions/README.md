@@ -20,7 +20,7 @@ Made once, already done:
 ```sh
 wrangler d1 create treblewise-contributions --location weur
 wrangler r2 bucket create treblewise-contributions --jurisdiction eu
-wrangler turnstile widget create treblewise-contributions --domain treblewise.pages.dev --domain fre0grella.github.io --mode managed
+wrangler turnstile widget create treblewise-contributions --domain treblewise.pages.dev --mode managed
 wrangler secret put TURNSTILE_SECRET   # the widget's secret
 wrangler secret put ADMIN_TOKEN        # the home server's token (ml/README.md)
 ```

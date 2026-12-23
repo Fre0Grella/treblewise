@@ -117,10 +117,11 @@ sequenceDiagram
 one address: Pages serves the app and passes `/api` and `/auth` to the Worker,
 as BottleCount and maraffometro do.
 
-**Saved matches do not follow a change of address.** The old address becomes a
-page that says "move my data": matches, players and settings. Photos move with
-the zip export. An app on the home screen must be installed again. The same
-page serves the second move, to the domain.
+**Saved matches do not follow a change of address.** The old address became a
+redirect once its only player had moved with the backup file (2026-12-23). The
+move to the domain, with more players, needs a page that says "move my data".
+Photos move with the zip export. An app on the home screen must be installed
+again.
 
 Pages refuses files over 25 MiB. The largest today is 14 MB. Of the WebGPU
 runtimes that #66 may want, two are over (25.5 and 27 MiB) and one fits (16).
