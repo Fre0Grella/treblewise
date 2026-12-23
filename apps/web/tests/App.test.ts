@@ -36,6 +36,7 @@ describe('the app', () => {
     expect(useLobbyStore().session).toBe('solo');
 
     await press(/new game/i);
+    await press(/^local$/i);
     await at('/setup');
 
     // A profile, which keeps its statistics…

@@ -3,6 +3,9 @@
 Status: **implemented** (2026-10-30). Follows
 [automatic board calibration](auto-calibration.md).
 
+Since 2026-12-23 the capture lab has two addresses: `/camera` ("Calibrate the
+camera") only finds the board, `/photos` ("Take photos") is the whole lab.
+
 ## Goals and non-goals
 
 Goals:

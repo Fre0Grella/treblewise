@@ -47,24 +47,24 @@ describe('the lobby', () => {
     const phone = fakePhone();
     const { router } = await renderAt('/lobby', () => pairWith(phone));
 
-    await fireEvent.click(screen.getByRole('button', { name: /leave the lobby/i }));
+    await fireEvent.click(screen.getByRole('button', { name: /change devices/i }));
     expect(screen.getByRole('alertdialog')).toBeDefined();
     expect(phone.close).not.toHaveBeenCalled();
 
-    await fireEvent.click(screen.getByRole('button', { name: /stay in the lobby/i }));
+    await fireEvent.click(screen.getByRole('button', { name: /keep the pairing/i }));
     expect(phone.close).not.toHaveBeenCalled();
 
-    await fireEvent.click(screen.getByRole('button', { name: /leave the lobby/i }));
-    await fireEvent.click(screen.getByRole('button', { name: /leave and end the pairing/i }));
+    await fireEvent.click(screen.getByRole('button', { name: /change devices/i }));
+    await fireEvent.click(screen.getByRole('button', { name: /end the pairing/i }));
     expect(phone.close).toHaveBeenCalledOnce();
     expect(useLobbyStore().session).toBeNull();
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/'));
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/start'));
   });
 
   it('leaves a solo lobby without asking', async () => {
     const { router } = await renderAt('/lobby', () => useLobbyStore().enter('solo'));
-    await fireEvent.click(screen.getByRole('button', { name: /leave the lobby/i }));
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/'));
+    await fireEvent.click(screen.getByRole('button', { name: /change devices/i }));
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/start'));
   });
 
   it('says when the phone drops, and offers to pair again', async () => {
@@ -100,12 +100,49 @@ describe('the lobby', () => {
     // Arrow keys move the selection and the focus together, and wrap.
     const list = container.querySelector('.lobby-menu ul')!;
     await fireEvent.keyDown(list, { key: 'ArrowDown' });
-    expect(title()).toBe('Leave the lobby');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: /leave the lobby/i }));
+    expect(title()).toBe('Change devices');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /change devices/i }));
     await fireEvent.keyDown(list, { key: 'ArrowDown' });
     expect(title()).toBe('New game');
     await fireEvent.keyDown(list, { key: 'End' });
-    expect(title()).toBe('Leave the lobby');
+    expect(title()).toBe('Change devices');
+  });
+
+  it('opens a menu in place of the first, and closes it back on the entry that opened it', async () => {
+    const { container, router } = await renderAt('/lobby', () => useLobbyStore().enter('solo'));
+    const title = () => container.querySelector('.lobby-title')!.textContent;
+
+    await fireEvent.click(screen.getByRole('button', { name: /^camera$/i }));
+    await vi.waitFor(() => expect(title()).toBe('Calibrate the camera'));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /calibrate the camera/i }));
+    expect(screen.queryByRole('button', { name: /new game/i })).toBeNull();
+
+    await fireEvent.keyDown(container.querySelector('.lobby-menu ul')!, { key: 'Escape' });
+    await vi.waitFor(() => expect(title()).toBe('Camera'));
+
+    await fireEvent.click(screen.getByRole('button', { name: /^camera$/i }));
+    await fireEvent.click(await screen.findByRole('button', { name: /take photos/i }));
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/photos'));
+  });
+
+  it('says that the board is not found, until it is hidden', async () => {
+    const { router } = await renderAt('/lobby', () => useLobbyStore().enter('solo'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Calibrate' }));
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/camera?find=1'));
+
+    await router.push('/lobby');
+    await fireEvent.click(await screen.findByRole('button', { name: /hide until next time/i }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says why a phone alone cannot play online, and a computer can', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const { router } = await renderAt('/lobby?menu=new', () => useLobbyStore().enter('solo'));
+    expect(screen.getByRole('img', { name: /this phone only/i })).toBeDefined();
+    await fireEvent.click(screen.getByRole('button', { name: /online/i }));
+    expect(screen.getByRole('alertdialog', { name: /needs a computer/i })).toBeDefined();
+    expect(router.currentRoute.value.path).toBe('/lobby');
+    vi.unstubAllGlobals();
   });
 
   it('leads with resuming when a match is in progress', async () => {

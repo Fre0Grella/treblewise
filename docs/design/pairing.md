@@ -24,7 +24,7 @@ encoder) and nothing else.
 
 ## Which device is which
 
-Both devices open the same address. The mode chooser asks "one phone" or "phone
+Both devices open the same address. The mode chooser asks "one device" or "phone
 + computer"; choosing the second asks one more question — **which device is this
 one?** — on its own screen, with the same illustrated cards, the phone end lit on
 one and the computer end lit on the other. That question used to be a small link

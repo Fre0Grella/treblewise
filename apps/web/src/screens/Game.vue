@@ -30,8 +30,8 @@ import ResultCard, { type ScoreBand } from '../components/ResultCard.vue';
 import VisitSheet, { type SheetVisit } from '../components/VisitSheet.vue';
 import OnlineBar from '../components/online/OnlineBar.vue';
 import OnlineVideo from '../components/online/OnlineVideo.vue';
+import SoundSwitches from '../components/SoundSwitches.vue';
 import Icon from '../components/ui/Icon.vue';
-import Switch from '../components/ui/Switch.vue';
 import { useGameVisit } from '../composables/useGameVisit.js';
 import { useOnlineGame } from '../composables/useOnlineGame.js';
 import type { VisitReport } from '../game/report.js';
@@ -137,15 +137,7 @@ function record(hit: Hit, pos?: Point) {
   }
 }
 
-const callerOn = computed({ get: () => settings.settings.callerEnabled, set: () => settings.toggleCaller() });
-const namesOn = computed({ get: () => settings.settings.callNames, set: () => settings.toggleNames() });
-const soundsOn = computed({
-  get: () => settings.settings.soundsEnabled,
-  set: () => {
-    unlockSounds();
-    settings.toggleSounds();
-  },
-});
+const callerOn = computed(() => settings.settings.callerEnabled);
 const keypad = computed(() => settings.settings.entryMode === 'keypad');
 const toggleEntry = () => settings.setEntryMode(keypad.value ? 'board' : 'keypad');
 const toggleMenu = (which: 'sound' | 'more') => (menu.value = menu.value === which ? null : which);
@@ -600,9 +592,7 @@ const toLobby = () => go(lobby.session ? PATHS.lobby : PATHS.start);
     <!-- The top bar's popovers. -->
     <div v-if="menu" class="popover-scrim" @click="menu = null" />
     <div v-if="menu === 'sound'" class="popover popover-sound" role="dialog" :aria-label="t.game.soundMenu">
-      <Switch v-model="callerOn" :label="t.game.callerSwitch" :note="t.game.callerNote" />
-      <Switch v-if="callerOn" v-model="namesOn" :label="t.game.namesSwitch" :note="t.game.namesNote" />
-      <Switch v-model="soundsOn" :label="t.game.soundsSwitch" :note="t.game.soundsNote" />
+      <SoundSwitches />
     </div>
     <div v-if="menu === 'more'" class="popover popover-menu" role="dialog" :aria-label="t.game.menu">
       <span class="label">{{ t.report.camera }}</span>

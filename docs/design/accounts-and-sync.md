@@ -244,7 +244,7 @@ To check with someone qualified before launch; this is not legal advice.
 - **Deleting an account:** at once. Matches others also have stay with them,
   under "Deleted player"; the rest is erased. D1's own backups keep erased data
   for 7 more days (30 on the paid plan), and the page must say that.
-- **Export:** the backup file on the past matches screen, with or without an
+- **Export:** the backup file in the settings, with or without an
   account.
 - **Age:** 14 is the age of digital consent in Italy; other EU countries go up
   to 16.
@@ -277,7 +277,7 @@ To check with someone qualified before launch; this is not legal advice.
 ## Order of work
 
 1. Load the whole history, ask for persistent storage, export to a file. Done:
-   `storage/backup.ts`, with the buttons on the past matches screen.
+   `storage/backup.ts`, with the buttons in the settings.
 2. The move to `treblewise.pages.dev`, with "move my data".
 3. Remote matches by invite link, if #61 says yes. No account needed.
 4. Sign-in, account deletion, sync of your own devices.

@@ -1,6 +1,7 @@
 <!--
   The capture lab: the camera pointed at the board, and the practice round
-  that proves it works.
+  that proves it works. Two addresses: /camera only finds the board, /photos
+  ("Take photos") is all of it.
 
   It opens on the live picture, ready to throw at. You throw a dart, the app
   photographs the board the moment it settles, you tap the dart in the
@@ -87,6 +88,8 @@ const settings = useSettingsStore();
 const lobby = useLobbyStore();
 
 const calibration = computed(() => settings.settings.calibration);
+/** Taking photographs, or here only to find the board. */
+const taking = route.name === 'takePhotos';
 const fromGame = computed(() => route.query.from === 'game');
 
 // The camera starts with the lab: there is no setting up before it.
@@ -135,7 +138,7 @@ onMounted(refreshStats);
 
 /** A settled photograph goes to the marking session, in try-it only. Nothing is ever saved here (issue #3). */
 function onSettle(grabbed: GrabbedFrame, thumbnail?: Uint8Array, before?: Uint8Array | null) {
-  if (mode.value === 'lab') session.settle(grabbed, thumbnail, before);
+  if (taking && mode.value === 'lab') session.settle(grabbed, thumbnail, before);
 }
 
 const region = computed(() => {
@@ -151,7 +154,7 @@ const camera = useCamera({
   onStill(thumbnail) {
     if (mode.value === 'lab') session.still(thumbnail);
   },
-  captureOnSettle: () => mode.value === 'lab' && calibration.value !== null,
+  captureOnSettle: () => taking && mode.value === 'lab' && calibration.value !== null,
   region,
   reference,
   stream: () => (paired.value ? lobby.remoteStream : null),
@@ -297,7 +300,7 @@ function moveHandle(index: number, point: Point) {
 
 watch(calibration, (next) => session.setCalibration(next), { immediate: true });
 watch(() => settings.settings.callerEnabled, (on) => session.setCaller(on), { immediate: true });
-watch(mode, (now) => now === 'lab' && void session.findModel(), { immediate: true });
+watch(mode, (now) => taking && now === 'lab' && void session.findModel(), { immediate: true });
 // The runtime and the model are only fetched once proposals are switched on.
 watch(proposing, (on) => void session.switchModel(on), { immediate: true });
 // It could not be loaded here: say so by switching back off.
@@ -401,7 +404,7 @@ const overlayDarts = computed(() => {
     kind: index < shown.inBoard ? ('inBoard' as const) : dart.by === 'model' ? ('proposed' as const) : ('new' as const),
   }));
 });
-const tap = (point: Point) => mode.value === 'lab' && session.mark(point);
+const tap = (point: Point) => taking && mode.value === 'lab' && session.mark(point);
 
 const ready = computed(() => (cameraOn.value || paired.value) && calibration.value !== null && !staleCalibration.value);
 /** The coach says the camera has moved, with its own "Find the board again": no second one. */
@@ -409,6 +412,7 @@ const moved = computed(() => camera.quality.value?.issues.includes('moved') ?? f
 
 const coachMessage = computed(() => {
   const shown = photo.value;
+  if (!taking) return t.capture.found;
   if (!shown && pullingOut.value) return t.capture.pullOut;
   if (!shown) return inBoard.value.length > 0 ? fill(t.capture.throwNext, { n: inBoard.value.length }) : t.capture.throwOne;
   if (shown.checking) return t.capture.looking;
@@ -457,9 +461,9 @@ const storageLine = computed(() => {
           <button type="button" class="screen-back" @click="session.leave('back')">
             <Icon name="back" /> {{ fromGame ? t.capture.backToMatch : t.capture.back }}
           </button>
-          <h1>{{ t.capture.title }}</h1>
+          <h1>{{ taking ? t.capture.photosTitle : t.capture.title }}</h1>
           <Fold id="capture-about" closed :summary="t.capture.foldAbout">
-            <p>{{ t.capture.trySubtitle }}</p>
+            <p>{{ taking ? t.capture.trySubtitle : t.capture.calibrateAbout }}</p>
           </Fold>
         </header>
 
@@ -551,7 +555,9 @@ const storageLine = computed(() => {
             {{ t.capture.calibrate }}
           </button>
 
-          <template v-if="ready">
+          <button v-else-if="!taking && !moved && !confirming" type="button" class="btn-sm" @click="askScan">{{ t.capture.recalibrate }}</button>
+
+          <template v-if="taking && ready">
             <div class="controls">
               <button type="button" class="btn-primary" :disabled="!marking.canSave" @click="save">{{ saveLabel }}</button>
               <button type="button" class="btn-sm" :disabled="!photo" @click="session.skip()">{{ t.capture.skipPhoto }}</button>
@@ -664,7 +670,7 @@ const storageLine = computed(() => {
             </p>
           </Fold>
 
-          <section class="panel">
+          <section v-if="taking" class="panel">
             <h2>{{ t.capture.frames }}</h2>
             <p><b>{{ stats.labelled }}</b> {{ t.capture.labelled }} · {{ storageLine }}</p>
             <div class="controls">

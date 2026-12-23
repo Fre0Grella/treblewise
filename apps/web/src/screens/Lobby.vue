@@ -16,29 +16,46 @@
   whole screen and the picture sits behind it. One entry is always the
   selected one (by pointer, focus or the arrow keys), and the menu is a list of
   real buttons, so a screen reader and a keyboard get the same menu.
+
+  An entry with a › opens a shorter menu in its place: its name is in the
+  address (?menu=camera), so the browser's Back closes it.
 -->
+<script lang="ts">
+/** The alert's ✕ hides it until the app is opened again. */
+const alertHidden = ref(false);
+</script>
+
 <script setup lang="ts">
 import { sides } from '@treblewise/core';
-import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, nextTick, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import LobbyArt, { type LobbyArtKind } from '../components/art/LobbyArt.vue';
 import InstallEntry from '../components/InstallEntry.vue';
+import Wordmark from '../components/Wordmark.vue';
 import { shownBattery } from '../components/batteryLevel.js';
+import Icon from '../components/ui/Icon.vue';
 import ScreenShell from '../components/ui/ScreenShell.vue';
 import { gameName } from '../game/modeView.js';
 import { fill, useStrings } from '../i18n/index.js';
+import { isPhone } from '../lib/device.js';
 import { PATHS } from '../router/paths.js';
 import { useAccountStore, useLobbyStore, useMatchesStore, useOnlineStore, useSettingsStore } from '../store/stores.js';
 
 interface Entry {
-  id: LobbyArtKind;
+  id: string;
   label: string;
   description: string;
+  art: LobbyArtKind;
   run: () => void;
+  /** The menu it opens in place of this one. */
+  menu?: Entry[];
+  /** Cannot be done here: pressing it says why. */
+  off?: boolean;
 }
 
 const t = useStrings();
+const route = useRoute();
 const router = useRouter();
 const lobby = useLobbyStore();
 const matches = useMatchesStore();
@@ -47,14 +64,23 @@ const online = useOnlineStore();
 const account = useAccountStore();
 
 const confirmLeave = ref(false);
-const selectedId = ref<LobbyArtKind | null>(null);
+const confirmOnline = ref(false);
+const selectedId = ref<string | null>(null);
 const buttons: (HTMLButtonElement | null)[] = [];
 
 const go = (path: string) => void router.push(path);
 
+const phone = isPhone();
+const mark = `${import.meta.env.BASE_URL}favicon.svg`;
+
+function pairWithComputer() {
+  lobby.setMode('paired');
+  go(PATHS.pair);
+}
+
 function leaveLobby() {
   lobby.leave();
-  go(PATHS.landing);
+  go(PATHS.start);
 }
 
 const paired = computed(() => lobby.session === 'paired');
@@ -64,6 +90,8 @@ const phoneLive = computed(
     lobby.pairing !== null &&
     (lobby.pairState === 'connected' || lobby.pairState === 'connecting'),
 );
+/** Which devices, for the icon beside the logo; green when they can play online. */
+const devices = computed(() => (paired.value ? 'paired' : phone ? 'phone' : 'computer'));
 const inProgress = computed(() => matches.match !== null && !matches.match.finished && matches.match.events.length > 0);
 
 /** The match to resume, as it stands: who has what left, and who throws. */
@@ -84,22 +112,32 @@ const standing = computed(() => {
 });
 const battery = computed(() => shownBattery(lobby.phone));
 
-/** Up with the match to resume while there is a room to go back to. */
+const entry = (id: keyof typeof t.lobby.describe, art: LobbyArtKind, label: string, path: string): Entry => ({
+  id,
+  art,
+  label,
+  description: t.lobby.describe[id],
+  run: () => go(path),
+});
+/** A group: pressing it opens its entries. */
+const group = (id: keyof typeof t.lobby.describe, art: LobbyArtKind, label: string, menu: Entry[]): Entry => ({
+  ...entry(id, art, label, ''),
+  menu,
+  run: () => void router.push({ query: { menu: id } }),
+});
+
 const onlineEntry = computed<Entry>(() => ({
-  id: 'online',
-  label: online.room ? t.lobby.onlineBack : t.lobby.online,
-  description: t.lobby.describe.online,
-  run: () => go(PATHS.online),
+  ...entry('online', 'online', online.room ? t.lobby.onlineBack : t.lobby.online, PATHS.online),
+  // A room that is already open can still be looked at, and left.
+  ...(phone && !paired.value && !online.room ? { off: true, run: () => (confirmOnline.value = true) } : {}),
 }));
 
 // The menu, first entry first: whatever matters most right now leads.
-const entries = computed<Entry[]>(() => [
+const root = computed<Entry[]>(() => [
   ...(paired.value && !phoneLive.value
     ? [
         {
-          id: 'pairAgain' as const,
-          label: t.lobby.pairAgain,
-          description: t.lobby.describe.pairAgain,
+          ...entry('pairAgain', 'pairAgain', t.lobby.pairAgain, PATHS.pairLaptop),
           run: () => {
             lobby.clearPairing();
             go(PATHS.pairLaptop);
@@ -107,24 +145,28 @@ const entries = computed<Entry[]>(() => [
         },
       ]
     : []),
-  ...(inProgress.value
-    ? [{ id: 'resume' as const, label: t.lobby.resume, description: t.lobby.describe.resume, run: () => go(PATHS.game) }]
-    : []),
+  ...(inProgress.value ? [entry('resume', 'resume', t.lobby.resume, PATHS.game)] : []),
+  // Up with the match to resume while there is a room to go back to.
   ...(online.room ? [onlineEntry.value] : []),
-  { id: 'newGame', label: t.lobby.newGame, description: t.lobby.describe.newGame, run: () => go(PATHS.setup) },
-  ...(online.room ? [] : [onlineEntry.value]),
-  {
-    id: 'camera',
-    label: settings.settings.calibration ? t.lobby.camera : t.lobby.cameraFirst,
-    description: t.lobby.describe.camera,
-    run: () => go(PATHS.camera),
-  },
-  { id: 'review', label: t.review.open, description: t.lobby.describe.review, run: () => go(PATHS.review) },
-  { id: 'history', label: t.lobby.history, description: t.lobby.describe.history, run: () => go(PATHS.history) },
-  { id: 'stats', label: t.lobby.stats, description: t.lobby.describe.stats, run: () => go(PATHS.stats) },
-  { id: 'account', label: account.waiting ? `${t.account.title} (${account.waiting})` : t.account.title, description: t.lobby.describe.account, run: () => go(PATHS.account) },
+  group('new', 'newGame', t.lobby.newGame, [
+    entry('local', 'newGame', t.lobby.local, PATHS.setup),
+    onlineEntry.value,
+  ]),
+  group('matches', 'stats', t.lobby.matches, [
+    entry('history', 'history', t.lobby.history, PATHS.history),
+    entry('stats', 'stats', t.lobby.stats, PATHS.stats),
+  ]),
+  group('camera', 'camera', t.lobby.cameraGroup, [
+    entry('calibrate', 'camera', t.lobby.camera, PATHS.camera),
+    entry('takePhotos', 'camera', t.lobby.takePhotos, PATHS.takePhotos),
+    entry('review', 'review', t.lobby.review, PATHS.review),
+    entry('contribute', 'review', t.lobby.contribute, PATHS.contribute),
+  ]),
+  entry('settings', 'settings', t.settings.title, PATHS.settings),
+  entry('account', 'account', account.waiting ? `${t.account.title} (${account.waiting})` : t.account.title, PATHS.account),
   {
     id: 'leave',
+    art: 'leave',
     label: t.lobby.leave,
     description: paired.value && lobby.pairing ? t.lobby.describe.leavePaired : t.lobby.describe.leave,
     // Leaving solo costs nothing; leaving two devices ends the pairing, which
@@ -135,12 +177,26 @@ const entries = computed<Entry[]>(() => [
     },
   },
 ]);
-const selected = computed(() => entries.value.find((entry) => entry.id === selectedId.value) ?? entries.value[0]!);
+
+const open = computed(() => root.value.find((one) => one.menu && one.id === route.query.menu));
+const closeMenu = () => void (router.options.history.state.back === PATHS.lobby ? router.back() : router.replace(PATHS.lobby));
+const entries = computed<Entry[]>(() => (open.value ? [{ ...open.value, id: 'back', run: closeMenu }, ...open.value.menu!] : root.value));
+
+// Into a menu, on its first entry; out of it, on the one that opened it.
+watch(open, async (now, before) => {
+  if (now?.id === before?.id) return;
+  selectedId.value = now ? now.menu![0]!.id : before!.id;
+  confirmOnline.value = false;
+  await nextTick();
+  buttons[entries.value.findIndex((one) => one.id === selectedId.value)]?.focus();
+});
+const selected = computed(() => entries.value.find((one) => one.id === selectedId.value) ?? entries.value[open.value ? 1 : 0]!);
 
 /** Up and down move through the menu, wrapping; Home and End jump to its ends. */
 function onKeyDown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && open.value) return closeMenu();
   const list = entries.value;
-  const at = list.findIndex((entry) => entry.id === selected.value.id);
+  const at = list.findIndex((one) => one.id === selected.value.id);
   const to =
     event.key === 'ArrowDown'
       ? (at + 1) % list.length
@@ -174,14 +230,20 @@ const keep = (index: number) => (element: unknown) => {
   <div v-else class="lobby">
     <!-- The selected entry's picture; keyed so a new one fades in. -->
     <div class="lobby-art" aria-hidden="true">
-      <div :key="selected.id" :class="`lobby-art-frame lobby-art-${selected.id}`">
-        <LobbyArt :kind="selected.id" />
+      <div :key="selected.art" :class="`lobby-art-frame lobby-art-${selected.art}`">
+        <LobbyArt :kind="selected.art" />
       </div>
     </div>
 
     <div class="lobby-content">
       <header class="lobby-head">
-        <h1 class="lobby-kicker">{{ t.lobby.title }} · {{ paired ? t.lobby.pairedShort : t.lobby.soloShort }}</h1>
+        <h1 class="lobby-logo">
+          <Wordmark />
+          <img :src="mark" :alt="t.app.name" />
+          <span :class="['lobby-devices', { 'lobby-devices-online': devices !== 'phone' }]" role="img" :aria-label="t.lobby.devices[devices]" :title="t.lobby.devices[devices]">
+            <Icon :name="devices" :size="24" />
+          </span>
+        </h1>
 
         <span v-if="paired" :class="['status', phoneLive ? 'status-ok' : 'status-bad']" role="status">
           <span class="status-dot" aria-hidden="true" />
@@ -202,6 +264,15 @@ const keep = (index: number) => (element: unknown) => {
           </template>
         </span>
       </header>
+
+      <div v-if="!settings.settings.calibration && !alertHidden" class="lobby-alert" role="alert">
+        <span class="lobby-alert-sign"><Icon name="warning" :size="26" /></span>
+        <span class="lobby-alert-text">{{ t.lobby.boardLost }}</span>
+        <button type="button" class="btn-sm" @click="go(`${PATHS.camera}?find=1`)">{{ t.lobby.calibrate }}</button>
+        <button type="button" class="btn-quiet btn-icon" :aria-label="t.lobby.hideAlert" :title="t.lobby.hideAlert" @click="alertHidden = true">
+          <Icon name="close" />
+        </button>
+      </div>
 
       <!-- The entry you are on, named large, and what it does. -->
       <div class="lobby-pick">
@@ -224,22 +295,35 @@ const keep = (index: number) => (element: unknown) => {
         </div>
       </div>
 
-      <nav class="lobby-menu" :aria-label="t.lobby.title">
+      <div v-if="confirmOnline" class="lobby-confirm" role="alertdialog" :aria-label="t.lobby.onlineNeeds">
+        <p><b>{{ t.lobby.onlineNeeds }}</b></p>
+        <p>{{ t.lobby.onlineReason }}</p>
+        <div class="controls">
+          <button type="button" class="btn-quiet" @click="confirmOnline = false">{{ t.lobby.ok }}</button>
+          <button type="button" class="btn-primary" @click="pairWithComputer">{{ t.lobby.onlinePair }}</button>
+        </div>
+      </div>
+
+      <nav class="lobby-menu" :aria-label="open?.label ?? t.lobby.title">
         <ul @keydown="onKeyDown">
-          <li v-for="(entry, index) in entries" :key="entry.id">
+          <li v-for="(entry, index) in entries" :key="`${open?.id}-${entry.id}`">
             <!-- Selected on a move, not on entering: an entry can slide under a
                  still pointer, and that is not the person choosing it. -->
             <button
               :ref="keep(index)"
               type="button"
-              :class="['lobby-item', { 'lobby-item-on': entry.id === selected.id, 'lobby-item-leave': entry.id === 'leave' }]"
+              :class="['lobby-item', { 'lobby-item-on': entry.id === selected.id, 'lobby-item-leave': entry.id === 'leave', 'lobby-item-off': entry.off }]"
+              :aria-label="entry.id === 'back' ? fill(t.lobby.closeMenu, { name: entry.label }) : undefined"
               :aria-current="entry.id === selected.id ? 'true' : undefined"
               :aria-describedby="entry.id === selected.id ? 'lobby-desc' : undefined"
               @pointermove="selectedId = entry.id"
               @focus="selectedId = entry.id"
               @click="entry.run"
             >
+              <Icon v-if="entry.id === 'back'" name="back" :size="24" />
               {{ entry.label }}
+              <Icon v-if="entry.menu && entry.id !== 'back'" class="lobby-item-more" name="chevron-right" :size="26" />
+              <span v-if="entry.off" class="lobby-item-more lobby-item-why">{{ t.lobby.onlineWhy }}</span>
             </button>
           </li>
         </ul>

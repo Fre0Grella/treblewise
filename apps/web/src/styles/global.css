@@ -2419,19 +2419,6 @@ input:focus-visible {
   color: var(--text-faint);
 }
 
-.history-backup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-}
-
-.history-backup-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
 .history-row {
   display: flex;
   align-items: center;
@@ -5810,11 +5797,63 @@ input:focus-visible {
   gap: var(--space-2) var(--space-3);
 }
 
-.lobby-kicker {
+.lobby-logo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   margin: 0;
-  font-size: 1.3rem;
-  letter-spacing: 0.06em;
+}
+
+/* The full logo beside everything else in the row is too wide for a phone:
+   there, the app's icon. */
+.lobby-logo .wordmark {
+  display: none;
+  height: 42px;
+  width: auto;
+}
+
+.lobby-logo img {
+  width: 40px;
+  height: 40px;
+}
+
+.lobby-devices {
+  display: flex;
   color: var(--text-dim);
+}
+
+.lobby-devices-online {
+  color: var(--checkout);
+}
+
+/* The board not found: amber, which nothing you press is, and its button in the app's own shape. */
+.lobby-alert {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 60px;
+  padding-right: var(--space-2);
+  overflow: hidden;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--warn) 20%, var(--bg));
+}
+
+.lobby-alert-sign {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  padding: 0 var(--space-3);
+  background: var(--warn);
+  color: var(--bg);
+}
+
+.lobby-alert-text {
+  flex: 1;
+  font-weight: 600;
+}
+
+.lobby-alert .btn-sm {
+  background: color-mix(in srgb, var(--warn) 32%, var(--bg));
 }
 
 /* On a phone the first line shares its row with fullscreen: as tall as the
@@ -5929,6 +5968,28 @@ input:focus-visible {
   color: var(--action-ink);
 }
 
+/* What an entry leads to, at its far end. */
+.lobby-item-more {
+  margin-left: auto;
+}
+
+.lobby-item-why {
+  font: 600 var(--text-sm) var(--font-body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.lobby-item-off,
+.lobby-item-off:hover:not(:disabled) {
+  color: var(--text-faint);
+}
+
+.lobby-item-off.lobby-item-on,
+.lobby-item-off.lobby-item-on:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-dim);
+}
+
 /* Leaving: red, a little apart from the rest. */
 .lobby-item-leave {
   margin-top: var(--space-3);
@@ -5964,14 +6025,23 @@ input:focus-visible {
     max-width: 1440px;
     display: grid;
     grid-template-columns: minmax(340px, 520px) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
     column-gap: var(--space-7);
     row-gap: var(--space-5);
     padding: var(--space-4) var(--space-7) var(--space-7);
   }
 
-  .lobby-head {
+  .lobby-head,
+  .lobby-alert {
     grid-column: 1 / -1;
+  }
+
+  .lobby-logo .wordmark {
+    display: block;
+  }
+
+  .lobby-logo img {
+    display: none;
   }
 
   .app:has(> .app-fullscreen) .lobby-head {
@@ -5980,14 +6050,14 @@ input:focus-visible {
 
   .lobby-menu {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 3;
     margin-top: 0;
     align-self: center;
   }
 
   .lobby-pick {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 3;
     align-self: center;
     display: flex;
     flex-direction: column;
@@ -5996,7 +6066,7 @@ input:focus-visible {
 
   .lobby-confirm {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 3;
     align-self: end;
   }
 

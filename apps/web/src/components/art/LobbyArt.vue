@@ -15,7 +15,7 @@ import Dartboard from '../Dartboard.vue';
 import PairedModeArt from './PairedModeArt.vue';
 import SoloModeArt from './SoloModeArt.vue';
 
-export type LobbyArtKind = 'resume' | 'online' | 'newGame' | 'pairAgain' | 'camera' | 'review' | 'history' | 'stats' | 'account' | 'leave';
+export type LobbyArtKind = 'resume' | 'online' | 'newGame' | 'pairAgain' | 'camera' | 'review' | 'history' | 'stats' | 'account' | 'settings' | 'leave';
 
 defineProps<{ kind: LobbyArtKind }>();
 
@@ -137,6 +137,15 @@ const LANDED = [
         :fill="i < 3 ? 'var(--red-400)' : 'var(--green-300)'"
         :opacity="0.85"
       />
+    </g>
+  </svg>
+
+  <!-- Three sliders, each at its own place. -->
+  <svg v-else-if="kind === 'settings'" class="lobby-art-svg" viewBox="0 0 400 300">
+    <g v-for="([x, y], i) in [[250, 80], [130, 150], [290, 220]]" :key="i">
+      <line v-bind="LINE" :x1="50" :y1="y" :x2="350" :y2="y" :opacity="0.45" />
+      <line v-bind="LINE" :x1="50" :y1="y" :x2="x" :y2="y" stroke="var(--accent)" />
+      <circle v-bind="LINE" :cx="x" :cy="y" :r="16" style="fill: var(--bg)" stroke="var(--accent)" />
     </g>
   </svg>
 

@@ -80,7 +80,7 @@ describe('reviewing labelled photographs', () => {
 
   it('keeps Previous, Next and Back working after a photograph is confirmed', async () => {
     await renderAt('/review');
-    const cards = await screen.findAllByRole('button', { name: /lab/i });
+    const cards = await screen.findAllByRole('button', { name: /photo session/i });
     await fireEvent.click(cards[0]!);
     await press(/looks right/i);
 
@@ -89,7 +89,7 @@ describe('reviewing labelled photographs', () => {
     expect(screen.getByRole('button', { name: /^previous$/i }).hasAttribute('disabled')).toBe(false);
     expect(screen.getByRole('button', { name: /back to the list/i }).hasAttribute('disabled')).toBe(false);
     await press(/back to the list/i);
-    expect(await screen.findAllByRole('button', { name: /lab/i })).toHaveLength(3);
+    expect(await screen.findAllByRole('button', { name: /photo session/i })).toHaveLength(3);
   });
 
   it('deletes exactly the photographs with one model’s marks, after asking', async () => {

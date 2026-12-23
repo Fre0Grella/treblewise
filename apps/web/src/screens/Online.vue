@@ -14,6 +14,7 @@ import BullOff from '../components/order/BullOff.vue';
 import ScreenShell from '../components/ui/ScreenShell.vue';
 import { gameName } from '../game/modeView.js';
 import { fill, useStrings } from '../i18n/index.js';
+import { isPhone } from '../lib/device.js';
 import { friendId } from '../online/copy.js';
 import { PATHS } from '../router/paths.js';
 import { useLobbyStore, useMatchesStore, useOnlineStore, usePlayersStore, useVideoStore } from '../store/stores.js';
@@ -27,8 +28,7 @@ const matches = useMatchesStore();
 const lobby = useLobbyStore();
 const video = useVideoStore();
 
-/** A phone alone cannot show the board and the player. */
-const onPhone = matchMedia?.('(pointer: coarse) and (max-width: 900px)').matches ?? false;
+const onPhone = isPhone();
 const invite = computed(() => readRoomCode(route.hash));
 
 const who = ref(players.profiles[0]?.id ?? '');
@@ -101,7 +101,7 @@ onUnmounted(() => online.room || video.end());
 
 <template>
   <ScreenShell name="online" :title="t.online.title" :lead="t.online.lead" :back-label="lobby.session ? t.lobby.back : undefined">
-    <p v-if="onPhone && !online.room" class="panel">{{ t.online.onPhone }}</p>
+    <p v-if="onPhone && !online.room" class="panel">{{ t.lobby.onlineReason }}</p>
 
     <template v-else-if="!online.room">
       <p v-if="online.refused" class="warning" role="alert">{{ t.online.refusals[online.refused] }}</p>

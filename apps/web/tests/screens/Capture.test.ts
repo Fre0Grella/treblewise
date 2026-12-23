@@ -152,7 +152,7 @@ describe('the capture lab saves only what a person confirmed', () => {
     ];
     const calibration = calibrate(imagePoints, CALIBRATION_BOARD_POINTS, { width: WIDTH, height: HEIGHT })!;
     hooks.detectorLoads = 0;
-    await renderAt('/camera', () => {
+    await renderAt('/photos', () => {
       useLobbyStore().mode = 'solo';
       const settings = useSettingsStore();
       settings.settings = {
