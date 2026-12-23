@@ -1,3 +1,4 @@
+import { hit } from '@treblewise/core';
 import { fireEvent, screen } from '@testing-library/vue';
 import { describe, expect, it, vi } from 'vitest';
 import { createWebHistory } from 'vue-router';
@@ -161,6 +162,28 @@ describe('the lobby', () => {
       useMatchesStore().match = { id: 'm', createdAt: 0, updatedAt: 0, finished: false, events: [{} as never], config: {} as never };
     });
     expect(container.querySelector('.lobby-title')!.textContent).toBe('Resume the match');
+  });
+
+  it('resumes a match left before its first dart, and an older one once another is over', async () => {
+    const config = { startScore: 501, inRule: 'straight', outRule: 'double', legsPerSet: 1, setsToWin: 1, players: [{ id: 'a', name: 'Ann' }] } as const;
+    const { router } = await renderAt('/lobby', () => {
+      useLobbyStore().enter('solo');
+      useMatchesStore().start({ ...config, players: [...config.players] });
+    });
+    const matches = useMatchesStore();
+    expect(screen.getByRole('button', { name: 'Resume the match' })).toBeDefined();
+
+    matches.throwDart(hit(20, 'single'));
+    const left = matches.match!.id;
+    matches.start({ ...config, players: [...config.players] });
+    matches.throwDart(hit(20, 'single'));
+    matches.endMatch();
+    await router.push('/settings');
+    await router.push('/lobby');
+    await fireEvent.click(await screen.findByRole('button', { name: 'Resume the match' }));
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/game'));
+    expect(matches.match!.id).toBe(left);
+    expect(matches.match!.events).toHaveLength(1);
   });
 
   it('asks for a mode first when there is no session behind the address', async () => {

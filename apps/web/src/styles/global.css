@@ -2239,6 +2239,21 @@ input:focus-visible {
   left: 0;
 }
 
+/* The calibration column scrolls, and would cut a floating panel off: there it opens in the column. */
+.capture-side .connection-badge {
+  flex-wrap: wrap;
+}
+
+.capture-side .popover-link {
+  position: static;
+  width: 100%;
+  box-shadow: none;
+}
+
+.capture-side .popover-scrim {
+  display: none;
+}
+
 /* The camera's own panel: the live picture and what is wrong. Out of the
    way while closed, but never display: none, which can starve the video. */
 .camera-panel {

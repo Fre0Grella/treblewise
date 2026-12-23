@@ -26,8 +26,8 @@ const alertHidden = ref(false);
 </script>
 
 <script setup lang="ts">
-import { sides } from '@treblewise/core';
-import { computed, nextTick, ref, watch } from 'vue';
+import { reduceGame, sides } from '@treblewise/core';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import LobbyArt, { type LobbyArtKind } from '../components/art/LobbyArt.vue';
@@ -91,12 +91,28 @@ const phoneLive = computed(
 );
 /** Which devices, for the icon beside the logo; green when they can play online. */
 const devices = computed(() => (paired.value ? 'paired' : phone ? 'phone' : 'computer'));
-const inProgress = computed(() => matches.match !== null && !matches.match.finished && matches.match.events.length > 0);
+/** The past matches are as stored: resumed from an older copy, a match would lose its last darts. */
+const read = ref(false);
+onMounted(async () => {
+  await matches.refreshHistory();
+  read.value = true;
+});
+/** The match to resume: the one in play, or else the last one left unfinished. */
+const inProgress = computed(() => {
+  if (matches.match && !matches.match.finished) return matches.match;
+  return (read.value && matches.history.find((match) => !match.finished && match.events.length > 0)) || null;
+});
+function resume() {
+  const match = inProgress.value!;
+  if (match !== matches.match) matches.resume(match.id);
+  go(PATHS.game);
+}
 
 /** The match to resume, as it stands: who has what left, and who throws. */
 const standing = computed(() => {
-  const snapshot = matches.snapshot;
-  if (!inProgress.value || !snapshot || !snapshot.current) return null;
+  const match = inProgress.value;
+  const snapshot = match && (match === matches.match ? matches.snapshot : reduceGame(match.config, match.events));
+  if (!snapshot?.current) return null;
   const leg = snapshot.legs.at(-1);
   return {
     players: sides(snapshot.config).map((player) => ({
@@ -144,7 +160,7 @@ const root = computed<Entry[]>(() => [
         },
       ]
     : []),
-  ...(inProgress.value ? [entry('resume', 'resume', t.lobby.resume, PATHS.game)] : []),
+  ...(inProgress.value ? [{ ...entry('resume', 'resume', t.lobby.resume, PATHS.game), run: resume }] : []),
   // Up with the match to resume while there is a room to go back to.
   ...(online.room ? [onlineEntry.value] : []),
   group('new', 'newGame', t.lobby.newGame, [
