@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/vue';
-import { CALIBRATION_BOARD_POINTS, dartEvent, reduceMatch, type DartSource, type Hit, type Point } from '@treblewise/core';
+import { CALIBRATION_BOARD_POINTS, dartEvent, hit, reduceMatch, type DartSource, type Hit, type Point, type Visit } from '@treblewise/core';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, defineComponent, h, nextTick, onScopeDispose, shallowRef, toValue, type MaybeRefOrGetter } from 'vue';
@@ -7,6 +7,7 @@ import { createMemoryHistory } from 'vue-router';
 
 import { useGameVisit } from '@/composables/useGameVisit.js';
 import type { GameVisitState } from '@/game/gameVisit.js';
+import type { VisitReport } from '@/game/report.js';
 import { createAppRouter } from '@/router/index.js';
 import type { CapturedFrame } from '@/storage/frames.js';
 import { useLobbyStore, useSettingsStore } from '@/store/stores.js';
@@ -140,7 +141,7 @@ describe('the autoscorer in a game', () => {
   /** The darts of the match, which the test changes as the game would. */
   const darts = shallowRef<TestDart[]>([]);
   /** The game visit's state, and opening its report the way the game does. */
-  const game = { state: null as GameVisitState | null, openReport: () => undefined as void };
+  const game = { state: null as GameVisitState | null, openReport: (_visit?: Visit | null) => undefined as void };
 
   /**
    * The camera as the game screen wires it, on a match of these darts. The
@@ -156,7 +157,7 @@ describe('the autoscorer in a game', () => {
         ),
       ),
     );
-    const { gameVisit, state } = useGameVisit(
+    const { gameVisit, state, reportFor } = useGameVisit(
       {
         snapshot,
         autoscoring: () => settings.settings.keepFrames && settings.settings.autoscoreGames,
@@ -165,9 +166,9 @@ describe('the autoscorer in a game', () => {
       { throwDart: (hit, options) => (options.call ? onAutoDart(hit, options.pos!, options.confidence!) : onMissed(hit)) },
     );
     onScopeDispose(gameVisit.listen((signal) => signal === 'turn-passed' && onTurnPassed()));
-    const report = shallowRef<GrabbedFrame | null>(null);
-    const openReport = () => {
-      if (state.value.reportable && state.value.photo) report.value = state.value.photo;
+    const report = shallowRef<VisitReport | null>(null);
+    const openReport = (visit = state.value.visit) => {
+      report.value = reportFor(visit);
     };
     return () => {
       game.state = state.value;
@@ -177,7 +178,6 @@ describe('the autoscorer in a game', () => {
         gameVisit,
         canThrow: true,
         report: report.value,
-        onReport: openReport,
         onCloseReport: () => (report.value = null),
         onCorrect: () => undefined,
       });
@@ -368,6 +368,23 @@ describe('the autoscorer in a game', () => {
     await enter([...two, { id: 'c', hit: T20, source: 'manual' }]);
     await openTheReport();
     expect(shown.at(-1)).toBe(now.jpeg);
+  });
+
+  it('reports an earlier visit of the leg on its own photograph', async () => {
+    const shown = fakeUrls();
+    const ann = ['a', 'b', 'c'].map((id) => ({ id, hit: T20, pos: { x: 0, y: 103 } }));
+    await start([], { autoscore: false });
+    await settle(DARTS, 'ann');
+    const hers = game.state!.photo!;
+    await enter(ann);
+    const annVisit = game.state!.visit;
+    await settle(DARTS, 'bob');
+    await enter([...ann, { id: 'd', hit: hit(5, 'single'), pos: { x: 30, y: 140 } }]);
+
+    game.openReport(annVisit);
+    await nextTick();
+    expect(shown.at(-1)).toBe(hers.jpeg);
+    expect(document.querySelectorAll('.report-marks li')).toHaveLength(3);
   });
 
   it('keeps a report for training only if every dart has a mark, and marks the autoscorer’s as the model’s', async () => {

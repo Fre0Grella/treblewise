@@ -34,13 +34,13 @@ import Icon from '../components/ui/Icon.vue';
 import Switch from '../components/ui/Switch.vue';
 import { useGameVisit } from '../composables/useGameVisit.js';
 import { useOnlineGame } from '../composables/useOnlineGame.js';
+import type { VisitReport } from '../game/report.js';
 import { atOche, personName, teamMembers } from '../game/sides.js';
 import { rematchConfig } from '../game/throwOrder.js';
 import { averageColour, difference, usualAverages } from '../game/usualAverage.js';
 import { fill, useStrings } from '../i18n/index.js';
 import { PATHS } from '../router/paths.js';
 import { useLobbyStore, useMatchesStore, useOnlineStore, useSettingsStore } from '../store/stores.js';
-import type { GrabbedFrame } from '../vision/camera.js';
 
 const t = useStrings();
 const router = useRouter();
@@ -51,8 +51,8 @@ const onlineStore = useOnlineStore();
 
 /** id of the dart being corrected, if any: any dart of the leg. */
 const correcting = ref<string | null>(null);
-/** The photograph the game visit's report is open on: the game decides when, the camera shows it. */
-const reportOn = shallowRef<GrabbedFrame | null>(null);
+/** The visit's photograph a report is open on: the game decides when, the camera shows it. */
+const reportOn = shallowRef<VisitReport | null>(null);
 /** The top bar's open popover. */
 const menu = ref<'sound' | 'more' | null>(null);
 /** The game's rules, open from the menu. */
@@ -65,7 +65,7 @@ const openRules = () => {
 const sheetOn = ref(true);
 
 const autoscoring = computed(() => settings.settings.keepFrames && settings.settings.autoscoreGames);
-const { gameVisit, state: visitState } = useGameVisit({
+const { gameVisit, state: visitState, reportFor } = useGameVisit({
   snapshot: () => matches.snapshot,
   autoscoring,
   calibration: () => settings.settings.calibration,
@@ -111,10 +111,10 @@ const nameOf = (id: string) => players.value.find((p) => p.id === id)?.name ?? '
 const ocheThrower = computed(() => (holder.value ? (visit.value?.throwerId ?? null) : (current.value?.throwerId ?? null)));
 const personOf = (id: string) => (snapshot.value ? personName(snapshot.value.config, id) : '');
 
-const canReport = computed(() => settings.settings.keepFrames && visitState.value.reportable && !online.away.value);
-function openReport() {
+const canReport = computed(() => settings.settings.keepFrames && !online.away.value);
+function openReport(of: Visit | null | undefined) {
   correcting.value = null;
-  if (canReport.value && !reportOn.value && visitState.value.photo) reportOn.value = visitState.value.photo;
+  if (canReport.value) reportOn.value ??= reportFor(of);
 }
 
 const pick = (id: string) => {
@@ -291,7 +291,6 @@ const heading = computed(() => {
 /** The leg visit by visit, newest first. */
 const sheet = computed<SheetVisit[]>(() => {
   const visits = [...(leg.value?.visits ?? [])].reverse();
-  const reportVisit = visitState.value.visit;
   let lastSeen = false;
   return visits.map((v, index) => {
     const live = !v.complete && !legOver.value;
@@ -314,7 +313,7 @@ const sheet = computed<SheetVisit[]>(() => {
       live,
       last,
       bust: v.busted,
-      markable: reportVisit !== null && v.darts[0]?.id === reportVisit.darts[0]?.id,
+      markable: canReport.value && reportFor(v) !== null,
     };
   });
 });
@@ -568,7 +567,7 @@ const toLobby = () => go(lobby.session ? PATHS.lobby : PATHS.start);
           <button type="button" class="btn-primary btn-xl darts-out" @click="gameVisit.dartsOut()">
             {{ fill(t.game.dartsOutNext, { name: nextName }) }}
           </button>
-          <button v-if="!sheetOn && canReport" type="button" class="held-mark" @click="openReport">{{ t.game.markPhoto }}</button>
+          <button v-if="!sheetOn && canReport && reportFor(visit)" type="button" class="held-mark" @click="openReport(visit)">{{ t.game.markPhoto }}</button>
         </div>
 
         <div v-if="online.mineIn.value" class="held-row">
@@ -586,9 +585,8 @@ const toLobby = () => go(lobby.session ? PATHS.lobby : PATHS.start);
         :title="fill(t.game.visitsTitle, { n: snapshot.legs.length })"
         :visits="sheet"
         :picked="correcting"
-        :can-mark="canReport"
         @pick="pick"
-        @mark="openReport"
+        @mark="(id) => openReport(leg?.visits.find((v) => v.darts[0]?.id === id))"
         @hide="sheetOn = false"
       />
     </div>
@@ -627,7 +625,6 @@ const toLobby = () => go(lobby.session ? PATHS.lobby : PATHS.start);
       :report="reportOn"
       badge-target="#game-camera-badge"
       :settings-target="menu === 'more' ? '#game-menu-camera' : null"
-      @report="openReport"
       @close-report="reportOn = null"
       @correct="(dartId, hit, pos) => matches.correctDart(dartId, hit, pos)"
     />

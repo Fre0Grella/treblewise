@@ -347,6 +347,50 @@ describe('the report', () => {
   });
 });
 
+describe('the photographs of the leg', () => {
+  it('keeps each visit its own, with its calibration, until the next leg starts', async () => {
+    const { gameVisit, settle } = await setup({ autoscoring: false });
+    const miss = (id: string) => dart(id, MISS, null);
+    const events = [dart('a', hit(1, 'single')), miss('b'), miss('c'), miss('d'), miss('e'), miss('f'), dart('g', hit(20, 'double')), miss('h')];
+    const upTo = (count: number) => gameVisit.follow(reduceMatch({ ...config, startScore: 41, legsPerSet: 2 }, events.slice(0, count)));
+    const kept = () => [...gameVisit.state().photos.keys()];
+
+    const anns = await settle(DARTS);
+    upTo(3);
+    // The board moved between the visits, and the calibration followed it.
+    const followed = { ...calibration, ts: 1 };
+    gameVisit.setCalibration(followed);
+    const bobs = await settle(DARTS);
+    upTo(4);
+    expect(gameVisit.state().photos.get('a')).toEqual({ photo: anns, calibration });
+    expect(gameVisit.state().photos.get('a')!.photo).toBe(anns);
+    expect(gameVisit.state().photos.get('d')!.photo).toBe(bobs);
+    expect(gameVisit.state().photos.get('d')!.calibration).toBe(followed);
+
+    // Bob's dart undone: back on Ann's visit, with her photograph.
+    upTo(3);
+    expect(kept()).toEqual(['a']);
+    expect(gameVisit.state().photo).toBe(anns);
+
+    upTo(4);
+    upTo(7); // the leg is won, and still on show
+    expect(kept()).toEqual(['a', 'd', 'g']);
+    upTo(8);
+    expect(kept()).toEqual(['h']);
+  });
+
+  it('keeps the photograph with the darts when a visit is pulled out early', async () => {
+    const { gameVisit, match, settle } = await setup();
+    match([]);
+    const withTheDarts = await settle(DARTS);
+    match([dart('a'), dart('b')]);
+    await settle(EMPTY);
+    match(); // the miss is in
+    expect(gameVisit.state().visit!.darts).toHaveLength(3);
+    expect(gameVisit.state().photos.get('a')!.photo).toBe(withTheDarts);
+  });
+});
+
 describe('the board watcher, as the game visit keeps it told', () => {
   // As the game played when it was tried on a real board: each photograph is
   // compared with the settle before it, whatever that showed.

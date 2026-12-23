@@ -4,7 +4,7 @@
   With the camera on, every settled throw is photographed and handed to the
   game visit (game/gameVisit.ts), which keeps the visit photo and, with
   "autoscorer scores" on, has it read for a new dart. When a score is wrong,
-  the report opens the visit photo and asks the one question worth asking:
+  the report opens that visit's photo and asks the one question worth asking:
   where did the dart actually land? The answer corrects the score *and*
   becomes a labelled training example from exactly the setup and lighting that
   caused the mistake, which is the flywheel docs/design/autoscorer.md is built around.
@@ -21,7 +21,7 @@ import { useBoardDrift } from '../composables/useBoardDrift.js';
 import { useCamera } from '../composables/useCamera.js';
 import { useExposure } from '../composables/useExposure.js';
 import type { GameVisit } from '../game/gameVisit.js';
-import { openReport, saveReport, type OpenedReport } from '../game/report.js';
+import { openReport, saveReport, type OpenedReport, type VisitReport } from '../game/report.js';
 import { fill, useStrings } from '../i18n/index.js';
 import { PATHS } from '../router/paths.js';
 import { putFrame, readDart } from '../storage/frames.js';
@@ -40,12 +40,12 @@ import Switch from './ui/Switch.vue';
 
 const props = defineProps<{
   matchId: string;
-  /** The game visit: handed every photograph, and the visit whose darts a report marks. */
+  /** The game visit: handed every photograph. */
   gameVisit: GameVisit;
   /** Someone is to throw: the match is on and not won. */
   canThrow: boolean;
-  /** The photograph the game visit's report is open on, or null: the game decides when one opens. */
-  report: GrabbedFrame | null;
+  /** What the report is open on, or null: the game decides when one opens. */
+  report: VisitReport | null;
   /** Where the badge goes (the match's top bar); in place without one. */
   badgeTarget?: string;
   /** Where the camera's switches go (the match's menu, while open); null hides them, none keeps them in place. */
@@ -53,8 +53,6 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  /** "Report" pressed here: the game opens one, if it can be. */
-  report: [];
   /** The report is done with, saved or cancelled. */
   closeReport: [];
   correct: [dartId: string, hit: Hit, pos: Point];
@@ -87,8 +85,8 @@ const modelInfo = computed(() => visitState.value.model.manifest);
 const modelReady = computed(() => visitState.value.model.status === 'ready');
 
 const latest = shallowRef<GrabbedFrame | null>(null);
-/** The report on screen: the photograph it was opened on, its object URL, and its marks. */
-const opened = shallowRef<{ photo: GrabbedFrame; url: string } | null>(null);
+/** The report on screen: what it was opened on, its photograph's object URL, and its marks. */
+const opened = shallowRef<{ on: VisitReport; url: string } | null>(null);
 const report = shallowRef<OpenedReport | null>(null);
 const saved = ref<string | null>(null);
 // During a game the picture is clutter: the badge says whether the camera is
@@ -177,19 +175,19 @@ const usable = computed(
     calibration.value.height === latest.value.height,
 );
 
-// The game opens a report on a photograph, which stays fixed for as long as the
-// report is open. The darts and the calibration are read as they are then.
+// The game opens a report on a photograph, its darts and its calibration, which
+// stay fixed for as long as the report is open.
 watch(
   () => props.report,
-  (photo, _, onCleanup) => {
-    if (!photo || !calibration.value) return;
-    const url = URL.createObjectURL(photo.jpeg);
-    opened.value = { photo, url };
-    report.value = openReport(darts.value, calibration.value);
+  (on, _, onCleanup) => {
+    if (!on) return;
+    const url = URL.createObjectURL(on.photo.jpeg);
+    opened.value = { on, url };
+    report.value = openReport(on.darts, on.calibration);
     onCleanup(() => URL.revokeObjectURL(url));
   },
 );
-const shown = computed(() => (props.report !== null && opened.value?.photo === props.report ? props.report : null));
+const shown = computed(() => (props.report !== null && opened.value?.on === props.report ? props.report : null));
 
 function closeReport() {
   opened.value = null;
@@ -198,14 +196,12 @@ function closeReport() {
 }
 
 async function save() {
-  const photo = shown.value;
+  const on = shown.value;
   const marks = report.value;
-  if (!photo || !marks || !calibration.value) return;
+  if (!on || !marks) return;
   const result = saveReport({
     report: marks,
-    darts: darts.value,
-    photo,
-    calibration: calibration.value,
+    ...on,
     matchId: props.matchId,
     modelName: modelInfo.value?.name ?? null,
     id: newId(),
@@ -245,14 +241,14 @@ const visibleMarks = computed(() =>
 
 function moveMark(visibleIndex: number, point: Point) {
   const target = visibleMarks.value[visibleIndex]?.index;
-  if (target === undefined || !calibration.value) return;
-  setMark(target, readDart(calibration.value, point));
+  if (target === undefined || !shown.value) return;
+  setMark(target, readDart(shown.value.calibration, point));
 }
 
 function tapMark(point: Point) {
-  if (!calibration.value || !report.value) return;
+  if (!shown.value || !report.value) return;
   const next = report.value.marks.findIndex((mark) => mark === null);
-  if (next >= 0) setMark(next, readDart(calibration.value, point));
+  if (next >= 0) setMark(next, readDart(shown.value.calibration, point));
 }
 
 function toggleAutoscore() {
@@ -294,7 +290,9 @@ const refind = computed(() => !calibration.value || lost.value || (camera.qualit
 
 const size = computed(() => ({ width: camera.width.value || 1280, height: camera.height.value || 720 }));
 const reportCrop = computed(() =>
-  shown.value && region.value && calibration.value?.width === shown.value.width ? squareAround(region.value, shown.value) : null,
+  shown.value && region.value && calibration.value?.width === shown.value.photo.width
+    ? squareAround(region.value, shown.value.photo)
+    : null,
 );
 const previewToImage = computed(() =>
   calibration.value && calibration.value.width === camera.width.value && calibration.value.height === camera.height.value
@@ -415,7 +413,7 @@ const findAgain = () => void router.push(`${PATHS.camera}?from=game&find=1`);
 
           <ol class="report-marks">
             <li
-              v-for="(dart, index) in darts"
+              v-for="(dart, index) in shown.darts"
               :key="dart.id"
               :class="['row', { 'report-mark-changed': report.marks[index] && report.marks[index]!.hit.value !== dart.hit.value }]"
             >
@@ -446,10 +444,10 @@ const findAgain = () => void router.push(`${PATHS.camera}?from=game&find=1`);
         <PhotoStage
           class="report-board"
           :url="opened.url"
-          :width="shown.width"
-          :height="shown.height"
+          :width="shown.photo.width"
+          :height="shown.photo.height"
           :crop="reportCrop"
-          :to-image="calibration?.toImage ?? null"
+          :to-image="shown.calibration.toImage"
           :darts="visibleMarks.map(({ mark, index }) => ({ img: mark.img, label: `${index + 1} · ${formatHit(mark.hit)}` }))"
           :on-dart-move="moveMark"
           :on-tap="tapMark"

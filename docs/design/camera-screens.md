@@ -143,6 +143,20 @@ means the board is checked and the next player can throw.
 - Without the camera, or with the autoscorer not scoring, nothing changes:
   no check, no wait.
 
+## Reporting any visit of the leg
+
+**Mark on the photo** is offered on every visit of the leg that has a photo,
+not only the latest (issue #39).
+
+- The game visit keeps one photo per visit, in memory. Nothing new is stored.
+- Each photo keeps the calibration it was taken under. The board may be found
+  again, a little moved, before the visit is reported.
+- A won leg stays on show, so its photos stay too. They go when the next leg's
+  first dart is thrown, or when the match screen closes.
+- A reload loses the photos. A visit without one has no button; its darts can
+  still be corrected by hand.
+- Online, only my own visits have photos, so only they can be reported.
+
 ## As built
 
 Where the build went beyond, or differs from, the design above:
@@ -203,6 +217,8 @@ Where the build went beyond, or differs from, the design above:
   - `turn-passed` waits for the check;
   - it fires at 3 s if the check hangs;
   - it fires at once without a check.
+- **Reports:** each visit opens on its own photo and calibration, and the
+  photos go when the next leg starts.
 - **Screenshots** for review, as before: Chrome with a real photo as the
   camera, lab and match.
 

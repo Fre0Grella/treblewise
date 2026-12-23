@@ -1,5 +1,5 @@
 /**
- * A report (see CONTEXT.md): marking on the visit photo where the visit's darts
+ * A report (see CONTEXT.md): marking on a visit's photo where the visit's darts
  * really landed. What it opens with, and what saving it makes: a labelled
  * photograph for training, if every dart is marked, and a correction for every
  * dart whose score moved.
@@ -17,6 +17,13 @@ export interface ReportedDart {
   hit: Hit;
   pos?: Point;
   source?: DartSource;
+}
+
+/** What a report opens on: a visit's darts, its photograph, and the calibration that fits it. */
+export interface VisitReport {
+  darts: readonly ReportedDart[];
+  photo: GrabbedFrame;
+  calibration: Calibration;
 }
 
 export interface OpenedReport {

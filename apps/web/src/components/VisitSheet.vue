@@ -1,8 +1,8 @@
 <!--
   The leg visit by visit, newest first, dart by dart (issue #15): the place
   to check what was entered and to put a wrong dart right. The visit being
-  thrown sits on top; the last one thrown is bigger, with the way to mark it
-  on its photograph. With the autoscorer on, a dart entered by hand is the
+  thrown sits on top; the last one thrown is bigger. A visit whose photograph
+  was kept can be marked on it. With the autoscorer on, a dart entered by hand is the
   exception, so only that one is marked; a corrected dart shows what it was.
 
   It can be hidden, for a two-column match screen.
@@ -33,7 +33,7 @@ export interface SheetVisit {
   /** The last visit thrown. */
   last: boolean;
   bust: boolean;
-  /** Its photograph is the one a report opens on. */
+  /** "Mark on the photo" is offered: its photograph was kept. */
   markable: boolean;
 }
 
@@ -42,10 +42,8 @@ defineProps<{
   visits: readonly SheetVisit[];
   /** The dart being corrected. */
   picked: string | null;
-  /** "Mark on the photo" can be offered on the last visit. */
-  canMark: boolean;
 }>();
-defineEmits<{ pick: [id: string]; mark: []; hide: [] }>();
+defineEmits<{ pick: [id: string]; mark: [firstDartId: string]; hide: [] }>();
 
 const t = useStrings();
 </script>
@@ -84,7 +82,7 @@ const t = useStrings();
             <s v-if="dart.was" class="sheet-dart-was">{{ dart.was }}</s>
           </button>
         </div>
-        <button v-if="visit.markable && canMark" type="button" class="btn-sm sheet-mark" @click="$emit('mark')">{{ t.game.markPhoto }}</button>
+        <button v-if="visit.markable" type="button" class="btn-sm sheet-mark" @click="$emit('mark', visit.darts[0]!.id)">{{ t.game.markPhoto }}</button>
       </li>
     </ol>
   </section>

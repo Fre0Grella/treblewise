@@ -41,6 +41,12 @@ export type VisitPosition = 'throwing' | 'open' | 'held' | 'closed';
  */
 export type GameVisitSignal = 'dart-read' | 'dart-bust' | 'turn-passed';
 
+/** A visit's photograph, with the calibration it was taken under: the board may be found again, a little moved, before it is reported. */
+export interface VisitPhoto {
+  photo: GrabbedFrame;
+  calibration: Calibration;
+}
+
 export interface GameVisitState {
   /**
    * The visit whose darts are in the board: the one being thrown, or between
@@ -63,6 +69,8 @@ export interface GameVisitState {
    * out. The newest only when the visit photo does not fit the calibration.
    */
   photo: GrabbedFrame | null;
+  /** The visit photos of the leg on show, by the visit's first dart's id. In memory only: a reload loses them. */
+  photos: ReadonlyMap<string, VisitPhoto>;
 }
 
 /** What the game visit reaches outside itself for: the match store's actions, fakes in tests. */
@@ -135,6 +143,7 @@ export function createGameVisit(watcher: BoardWatcher, deps: GameVisitDeps): Gam
    * often a hand pulling the darts out.
    */
   let visitPhoto: GrabbedFrame | null = null;
+  let photos: ReadonlyMap<string, VisitPhoto> = new Map();
   /**
    * What the change gate compares a new photograph with: the settle before it,
    * whatever it showed, or the photograph read just before it. This is how the
@@ -147,6 +156,15 @@ export function createGameVisit(watcher: BoardWatcher, deps: GameVisitDeps): Gam
     gatePhoto = photo;
     watcher.setVisitPhoto(photo);
   };
+  /** Makes this the visit photo, and keeps it for the leg. */
+  function keepPhoto(first: string | undefined, photo: GrabbedFrame | null) {
+    visitPhoto = photo;
+    if (first === undefined) return;
+    const next = new Map(photos);
+    if (calibration && fits(photo, calibration)) next.set(first, { photo, calibration });
+    else next.delete(first);
+    photos = next;
+  }
   /** The visit the visit photo was last taken for, to tell when a dart went in. */
   let photographedFor: { first: string | undefined; count: number } = { first: undefined, count: 0 };
 
@@ -168,6 +186,7 @@ export function createGameVisit(watcher: BoardWatcher, deps: GameVisitDeps): Gam
     reading: false,
     model: watcher.state().model,
     photo: null,
+    photos,
   };
   const listeners = new Set<() => void>();
   const signals = new Set<(signal: GameVisitSignal) => void>();
@@ -231,6 +250,7 @@ export function createGameVisit(watcher: BoardWatcher, deps: GameVisitDeps): Gam
       reading: watching.reading,
       model: watching.model,
       photo,
+      photos,
     };
     if (
       next.visit === current.visit &&
@@ -239,7 +259,8 @@ export function createGameVisit(watcher: BoardWatcher, deps: GameVisitDeps): Gam
       next.pullingOut === current.pullingOut &&
       next.reading === current.reading &&
       next.model === current.model &&
-      next.photo === current.photo
+      next.photo === current.photo &&
+      next.photos === current.photos
     ) {
       return;
     }
@@ -257,8 +278,20 @@ export function createGameVisit(watcher: BoardWatcher, deps: GameVisitDeps): Gam
     // by hand may not have changed the picture enough to settle; the camera
     // photographs it, and `photographed` replaces this.
     const first = darts[0]?.id;
-    if (first !== photographedFor.first || darts.length > photographedFor.count) visitPhoto = latest;
+    const kept = first === undefined ? undefined : photos.get(first);
+    if (first !== photographedFor.first) {
+      // Back on an earlier visit after an undo: its own photograph, not the newest.
+      if (kept) visitPhoto = kept.photo;
+      else keepPhoto(first, latest);
+    } else if (darts.length > photographedFor.count && !(kept && first === closed)) {
+      // Not for the misses of an early pull: the newest shows the board without its darts.
+      keepPhoto(first, latest);
+    }
     photographedFor = { first, count: darts.length };
+
+    // A won leg stays on show until the next one's first dart.
+    const onShow = new Set(snapshot?.legs.at(-1)?.visits.map((shown) => shown.darts[0]?.id));
+    if ([...photos.keys()].some((id) => !onShow.has(id))) photos = new Map([...photos].filter(([id]) => onShow.has(id)));
 
     // The darts in the board are the visit's while it is being thrown. Once it
     // is over they are still there, but nothing is read beside them: the
@@ -368,7 +401,7 @@ export function createGameVisit(watcher: BoardWatcher, deps: GameVisitDeps): Gam
 
     photographed(photo) {
       latest = photo;
-      visitPhoto = photo;
+      keepPhoto(visitOf(snapshot)?.darts[0]?.id, photo);
       publish();
     },
 

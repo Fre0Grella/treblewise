@@ -77,7 +77,7 @@ The capture lab's try-it loop: the photograph being marked, the newer one waitin
 _Avoid_: try-it state, pending frame (a pending frame is just the photograph being marked)
 
 **Report**:
-In a game, opening the **visit photo** to mark where the visit's darts really landed, which corrects the score and saves a labelled photograph.
+In a game, opening the photograph of any visit of the leg to mark where its darts really landed, which corrects the score and saves a labelled photograph.
 
 **Contribution**:
 Labelled photographs a player sends in one go to train the tip model, under one ID and the consent it was sent with. A send too big for one becomes several contributions.
