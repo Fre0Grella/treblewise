@@ -10,11 +10,10 @@ import { useRoute, useRouter } from 'vue-router';
 import { fill, useStrings } from '../i18n/index.js';
 import { PATHS } from '../router/paths.js';
 import { useAccountStore } from '../store/stores.js';
-import AccountDetails from './AccountDetails.vue';
+import FlightPicker from './FlightPicker.vue';
 import FriendsPanel from './FriendsPanel.vue';
 import Flight from './ui/Flight.vue';
 import Icon from './ui/Icon.vue';
-import SidePanel from './ui/SidePanel.vue';
 
 const t = useStrings();
 const route = useRoute();
@@ -36,13 +35,17 @@ function closeFriends() {
   if (code.value) void router.replace(PATHS.account);
 }
 
-/** The account's own page already shows all that the panel would. */
-const openAccount = () => (open.value = route.path === PATHS.account ? null : 'account');
-watch(me, (now) => !now && open.value === 'account' && (open.value = null));
+const status = computed(() => (account.trouble ? t.account.trouble[account.trouble] : account.syncing ? t.account.syncing : t.friends.synced));
+const notDone = ref(false);
+const pick = async (colour: number) => void (notDone.value = !(await account.change({ colour })));
+async function signOut() {
+  notDone.value = !(await account.signOut());
+  if (!notDone.value) open.value = null;
+}
 </script>
 
 <template>
-  <div class="corner">
+  <div class="corner" @keydown.esc="open = null">
     <button
       type="button"
       :class="['corner-btn', { 'corner-waiting': account.waiting }]"
@@ -52,13 +55,26 @@ watch(me, (now) => !now && open.value === 'account' && (open.value = null));
     >
       <Icon name="people" :size="22" /><span v-if="account.waiting">{{ account.waiting }}</span>
     </button>
-    <button v-if="me" type="button" class="corner-btn" :aria-label="fill(t.friends.me, { name: me.name })" :title="t.account.title" @click="openAccount">
+    <button v-if="me" type="button" class="corner-btn" :aria-label="fill(t.friends.me, { name: me.name })" :aria-expanded="open === 'account'" @click="open = open ? null : 'account'">
       <Flight :name="me.name" :colour="me.colour" :dot="account.trouble ? 'offline' : 'online'" />
       <span class="corner-name">{{ me.name }}</span>
     </button>
     <button v-else type="button" class="corner-btn corner-waiting" @click="router.push(PATHS.account)">{{ t.friends.signIn }}</button>
 
-    <SidePanel v-if="open === 'account' && me" :title="t.account.title" @close="open = null"><AccountDetails /></SidePanel>
+    <template v-if="open === 'account' && me">
+      <div class="popover-scrim" @click="open = null" />
+      <div class="popover corner-account" role="dialog" :aria-label="t.account.title">
+        <div class="friend-row">
+          <Flight :name="me.name" :colour="me.colour" :size="56" />
+          <span class="friend-who"><b>{{ me.name }}</b><span role="status">{{ notDone ? t.account.trouble.offline : status }}</span></span>
+        </div>
+        <FlightPicker :name="me.name" :colour="me.colour" @pick="pick" />
+        <div class="controls">
+          <button type="button" class="btn-sm" @click="open = null; router.push(PATHS.account)">{{ t.friends.details }}</button>
+          <button type="button" class="btn-sm btn-quiet" @click="signOut">{{ t.account.signOut }}</button>
+        </div>
+      </div>
+    </template>
     <FriendsPanel v-if="open === 'friends'" :code="code" @close="closeFriends" />
   </div>
 </template>

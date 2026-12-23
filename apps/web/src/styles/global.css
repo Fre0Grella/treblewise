@@ -415,6 +415,18 @@ h2 {
   white-space: nowrap;
 }
 
+.corner-account {
+  top: 52px;
+  right: 0;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+/* Up to the page's edge, under fullscreen: from its button it would leave a small phone on the left. */
+.app:has(> .app-fullscreen) .corner-account {
+  right: -36px;
+}
+
 @media (min-width: 900px) {
   .app:has(> .corner) {
     --corner: 340px;
@@ -475,10 +487,10 @@ h2 {
   box-shadow: inset 0 0 0 2px var(--text);
 }
 
-/* ---------- the side panels (components/ui/SidePanel.vue): friends, and the account ---------- */
+/* ---------- friends and guests (components/FriendsPanel.vue) ---------- */
 
 /* From the right on a computer; on a phone, the whole screen. */
-.side-panel {
+.friends {
   position: fixed;
   inset: 0 0 0 auto;
   width: min(440px, 100%);
@@ -493,13 +505,13 @@ h2 {
   color: var(--text);
 }
 
-.side-panel::backdrop {
+.friends::backdrop {
   background: var(--scrim);
 }
 
-.side-panel-page,
-.side-panel section,
-.account-details,
+.friends-page,
+.friends section,
+.account-column,
 .friend-card,
 .friend-name {
   display: flex;
@@ -507,28 +519,36 @@ h2 {
   gap: var(--space-3);
 }
 
-.side-panel-page,
-.account-details {
+.friends-page,
+.account-column {
   gap: var(--space-5);
 }
 
-/* On its own page: no wider than in the panel. */
+/* The account's page: who I am, and beside it on a computer, what the account holds. */
 .account-details {
-  max-width: 440px;
+  display: grid;
+  gap: var(--space-6);
 }
 
-.side-panel-page {
+@media (min-width: 900px) {
+  .account-details {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-7);
+  }
+}
+
+.friends-page {
   min-height: 100%;
   padding: max(var(--space-4), env(safe-area-inset-top)) var(--space-4) var(--space-6);
 }
 
-.side-panel-page > * {
+.friends-page > * {
   flex: none;
   margin: 0;
 }
 
-.side-panel-head,
-.side-panel h3 {
+.friends-head,
+.friends h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -537,21 +557,21 @@ h2 {
   margin: 0;
 }
 
-.side-panel h3 {
+.friends h3 {
   color: var(--text-dim);
   font-family: var(--font-display);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
-.side-panel h2,
-.side-panel p,
+.friends h2,
+.friends p,
 .account-details h3,
 .account-details p {
   margin: 0;
 }
 
-.side-panel-page h2 {
+.friends-page h2 {
   overflow-wrap: anywhere;
 }
 

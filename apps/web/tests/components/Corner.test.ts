@@ -77,9 +77,13 @@ describe('the top right', () => {
     expect(told).toEqual([]);
   });
 
-  it('has the whole account in its panel, my name included', async () => {
+  it('opens a small account menu, which leads to the page with all of it', async () => {
     await signedIn();
     await press(/account of marco/i);
+    expect(screen.getByRole('dialog', { name: 'Account' }).textContent).toContain('all matches synced');
+    await press(/account details/i);
+    await screen.findByRole('button', { name: /sync now/i });
+    expect(screen.queryByRole('dialog')).toBeNull();
     for (const name of [/sync now/i, /sign out/i, /delete the account/i, /colour 2/i]) expect(screen.getByRole('button', { name })).toBeDefined();
     await fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Marco G.' } });
     await vi.waitFor(() => expect(usePlayersStore().profiles[0]!.name).toBe('Marco G.'));

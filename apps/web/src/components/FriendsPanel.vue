@@ -16,7 +16,6 @@ import FlightPicker from './FlightPicker.vue';
 import QrCode from './QrCode.vue';
 import Flight from './ui/Flight.vue';
 import Icon from './ui/Icon.vue';
-import SidePanel from './ui/SidePanel.vue';
 
 const props = defineProps<{ code: string | null }>();
 const emit = defineEmits<{ close: [] }>();
@@ -31,7 +30,9 @@ const account = useAccountStore();
 const players = usePlayersStore();
 const matches = useMatchesStore();
 
+const dialog = ref<HTMLDialogElement | null>(null);
 onMounted(() => {
+  dialog.value!.showModal();
   if (props.code) addFriend();
   void account.readPeople();
 });
@@ -63,6 +64,7 @@ const playedHere = (id: string) => fill(played(id) === 1 ? t.friends.oneMatch : 
 
 const guest = computed(() => (view.value.on === 'guest' ? guests.value.find(({ id }) => id === (view.value as { id: string }).id) : undefined));
 const friend = computed(() => (view.value.on === 'friend' ? friends.value.find(({ id }) => id === (view.value as { id: string }).id) : undefined));
+const title = computed(() => guest.value?.name ?? friend.value?.name ?? (view.value.on === 'addFriend' ? t.friends.addFriend : view.value.on === 'addGuest' ? t.friends.addGuest : t.friends.title));
 
 /** An answer that did not reach the server must not look as if it had. */
 async function tell(done: Promise<unknown>): Promise<boolean> {
@@ -135,148 +137,155 @@ function signIn() {
 </script>
 
 <template>
-  <SidePanel :title="t.friends.title" :back="view.on !== 'list'" @back="list" @close="emit('close')">
-    <p v-if="said" role="status">{{ said }}</p>
+  <dialog ref="dialog" class="friends" :aria-label="t.friends.title" @close="emit('close')" @click.self="emit('close')">
+    <div class="friends-page">
+      <header class="friends-head">
+        <button v-if="view.on !== 'list'" type="button" class="screen-back" @click="list"><Icon name="back" /> {{ t.friends.title }}</button>
+        <h2 v-else>{{ title }}</h2>
+        <button type="button" class="btn-quiet btn-icon" :aria-label="t.friends.close" @click="emit('close')"><Icon name="close" /></button>
+      </header>
+      <p v-if="said" role="status">{{ said }}</p>
 
-    <template v-if="view.on === 'list'">
-      <section v-if="asking.length || scored.length" :aria-label="t.friends.waiting">
-        <h3>{{ t.friends.waiting }}</h3>
-        <div v-for="one in asking" :key="one.id" class="friend-row">
-          <Flight :name="one.name" :colour="one.colour" :size="42" />
-          <span class="friend-who"><b>{{ one.name }}</b><span>{{ t.friends.wantsFriends }}</span></span>
-          <div class="friend-answer">
-            <button type="button" class="btn-primary" @click="accept(one.id, one.name)">{{ t.friends.accept }}</button>
-            <button type="button" @click="tell(account.part(one.id))">{{ t.friends.no }}</button>
+      <template v-if="view.on === 'list'">
+        <section v-if="asking.length || scored.length" :aria-label="t.friends.waiting">
+          <h3>{{ t.friends.waiting }}</h3>
+          <div v-for="one in asking" :key="one.id" class="friend-row">
+            <Flight :name="one.name" :colour="one.colour" :size="42" />
+            <span class="friend-who"><b>{{ one.name }}</b><span>{{ t.friends.wantsFriends }}</span></span>
+            <div class="friend-answer">
+              <button type="button" class="btn-primary" @click="accept(one.id, one.name)">{{ t.friends.accept }}</button>
+              <button type="button" @click="tell(account.part(one.id))">{{ t.friends.no }}</button>
+            </div>
+          </div>
+          <div v-for="one in scored" :key="`m-${one.id}`" class="friend-row">
+            <Flight :name="one.name" :colour="one.colour" :size="42" />
+            <span class="friend-who">
+              <b>{{ one.name }}</b><span>{{ fill(one.matches === 1 ? t.friends.scoredOne : t.friends.scored, { n: one.matches, name: one.name }) }}</span>
+            </span>
+            <div class="friend-answer">
+              <label><input v-model="always[one.id]" type="checkbox" /> {{ fill(t.friends.always, { name: one.name }) }}</label>
+              <button type="button" class="btn-primary" @click="answer(one.id, 'accept')">{{ t.friends.addToMine }}</button>
+              <button type="button" @click="answer(one.id, 'refuse')">{{ t.friends.no }}</button>
+            </div>
+          </div>
+        </section>
+
+        <section :aria-label="t.friends.title">
+          <h3>
+            {{ t.friends.title }}
+            <button v-if="signedIn" type="button" class="btn-sm btn-quiet" @click="addFriend"><Icon name="plus" :size="16" />{{ t.friends.addFriend }}</button>
+          </h3>
+          <template v-if="!signedIn">
+            <p class="hint">{{ t.friends.needAccount }}</p>
+            <button type="button" class="btn-primary" @click="signIn">{{ t.friends.signIn }}</button>
+          </template>
+          <p v-else-if="!friends.length" class="hint">{{ t.friends.nobody }}</p>
+          <button v-for="one in friends" :key="one.id" type="button" class="friend-row" @click="show({ on: 'friend', id: one.id })">
+            <Flight :name="one.name" :colour="one.colour" :size="42" />
+            <span class="friend-who"><b>{{ one.name }}</b><span>{{ one.pending ? t.friends.pending : one.playerId ? playedHere(one.playerId) : '' }}</span></span>
+            <Icon name="chevron-right" />
+          </button>
+        </section>
+
+        <section :aria-label="t.friends.guests">
+          <h3>
+            {{ t.friends.guests }}
+            <button type="button" class="btn-sm btn-quiet" @click="show({ on: 'addGuest' })"><Icon name="plus" :size="16" />{{ t.friends.addGuest }}</button>
+          </h3>
+          <p v-if="!guests.length" class="hint">{{ t.friends.noGuests }}</p>
+          <button v-for="one in guests" :key="one.id" type="button" class="friend-row" @click="show({ on: 'guest', id: one.id })">
+            <Flight :name="one.name" :colour="one.colour" :size="42" />
+            <span class="friend-who"><b>{{ one.name }}</b><span>{{ playedHere(one.id) }}</span></span>
+            <Icon name="chevron-right" />
+          </button>
+        </section>
+      </template>
+
+      <template v-else-if="guest">
+        <div class="friend-row">
+          <Flight :name="guest.name" :colour="guest.colour" :size="84" />
+          <span class="friend-who"><h2>{{ guest.name }}</h2><span>{{ t.friends.guest }} · {{ playedHere(guest.id) }}</span></span>
+        </div>
+        <FlightPicker :name="guest.name" :colour="guest.colour" @pick="players.setColour(guest.id, $event)" />
+        <section v-if="signedIn" class="friend-card" :aria-label="fill(t.friends.hasAccount, { name: guest.name })">
+          <h3>{{ fill(t.friends.hasAccount, { name: guest.name }) }}</h3>
+          <template v-if="link">
+            <QrCode :text="link.url" :label="t.friends.qr" />
+            <p>{{ fill(t.friends.connectHow, { name: guest.name, code: link.code }) }}</p>
+            <button type="button" @click="copy">{{ t.friends.copy }}</button>
+          </template>
+          <template v-else>
+            <p class="hint">{{ fill(t.friends.connectWhy, { name: guest.name }) }}</p>
+            <button type="button" class="btn-primary" @click="makeLink(guest.id)">{{ fill(t.friends.connect, { name: guest.name }) }}</button>
+          </template>
+        </section>
+        <label class="friend-name">
+          {{ t.friends.name }}
+          <input :value="guest.name" maxlength="40" @change="players.renameProfile(guest.id, ($event.target as HTMLInputElement).value)" />
+        </label>
+        <button v-if="!removing" type="button" class="btn-danger" @click="removing = true">{{ t.friends.remove }}</button>
+        <div v-else role="alertdialog" :aria-label="t.friends.remove">
+          <p>{{ fill(t.friends.removeGuest, { name: guest.name }) }}</p>
+          <div class="controls">
+            <button type="button" class="btn-quiet" @click="removing = false">{{ t.friends.keep }}</button>
+            <button type="button" class="btn-danger-solid" @click="removeGuest(guest.id)">{{ t.friends.remove }}</button>
           </div>
         </div>
-        <div v-for="one in scored" :key="`m-${one.id}`" class="friend-row">
-          <Flight :name="one.name" :colour="one.colour" :size="42" />
-          <span class="friend-who">
-            <b>{{ one.name }}</b><span>{{ fill(one.matches === 1 ? t.friends.scoredOne : t.friends.scored, { n: one.matches, name: one.name }) }}</span>
-          </span>
-          <div class="friend-answer">
-            <label><input v-model="always[one.id]" type="checkbox" /> {{ fill(t.friends.always, { name: one.name }) }}</label>
-            <button type="button" class="btn-primary" @click="answer(one.id, 'accept')">{{ t.friends.addToMine }}</button>
-            <button type="button" @click="answer(one.id, 'refuse')">{{ t.friends.no }}</button>
-          </div>
-        </div>
-      </section>
+      </template>
 
-      <section :aria-label="t.friends.title">
-        <h3>
-          {{ t.friends.title }}
-          <button v-if="signedIn" type="button" class="btn-sm btn-quiet" @click="addFriend"><Icon name="plus" :size="16" />{{ t.friends.addFriend }}</button>
-        </h3>
-        <template v-if="!signedIn">
-          <p class="hint">{{ t.friends.needAccount }}</p>
-          <button type="button" class="btn-primary" @click="signIn">{{ t.friends.signIn }}</button>
-        </template>
-        <p v-else-if="!friends.length" class="hint">{{ t.friends.nobody }}</p>
-        <button v-for="one in friends" :key="one.id" type="button" class="friend-row" @click="show({ on: 'friend', id: one.id })">
-          <Flight :name="one.name" :colour="one.colour" :size="42" />
-          <span class="friend-who"><b>{{ one.name }}</b><span>{{ one.pending ? t.friends.pending : one.playerId ? playedHere(one.playerId) : '' }}</span></span>
-          <Icon name="chevron-right" />
+      <template v-else-if="friend">
+        <div class="friend-row">
+          <Flight :name="friend.name" :colour="friend.colour" :size="84" />
+          <span class="friend-who"><h2>{{ friend.name }}</h2><span>{{ friend.pending ? t.friends.pending : friend.playerId ? playedHere(friend.playerId) : '' }}</span></span>
+        </div>
+        <label class="friend-name">
+          {{ fill(t.friends.rule, { name: friend.name }) }}
+          <select :value="friend.rule" @change="changeRule(friend.id, friend.rule, $event.target as HTMLSelectElement)">
+            <option v-for="one in RULES" :key="one" :value="one">{{ t.friends.rules[one] }}</option>
+          </select>
+        </label>
+        <button v-if="!friend.playerId" type="button" @click="linkTo(friend.name, async (playerId) => Boolean(await account.setRule(friend!.id, { rule: friend!.rule as Rule, playerId })))">
+          {{ t.friends.toPlayers }}
         </button>
-      </section>
+        <button v-if="!removing" type="button" class="btn-danger" @click="removing = true">{{ t.friends.removeFriend }}</button>
+        <div v-else role="alertdialog" :aria-label="t.friends.removeFriend">
+          <p>{{ fill(t.friends.partFrom, { name: friend.name }) }}</p>
+          <div class="controls">
+            <button type="button" class="btn-quiet" @click="removing = false">{{ t.friends.keep }}</button>
+            <button type="button" class="btn-danger-solid" @click="removeFriend(friend.id)">{{ t.friends.removeFriend }}</button>
+          </div>
+        </div>
+      </template>
 
-      <section :aria-label="t.friends.guests">
-        <h3>
-          {{ t.friends.guests }}
-          <button type="button" class="btn-sm btn-quiet" @click="show({ on: 'addGuest' })"><Icon name="plus" :size="16" />{{ t.friends.addGuest }}</button>
-        </h3>
-        <p v-if="!guests.length" class="hint">{{ t.friends.noGuests }}</p>
-        <button v-for="one in guests" :key="one.id" type="button" class="friend-row" @click="show({ on: 'guest', id: one.id })">
+      <template v-else-if="view.on === 'whoIs'">
+        <h2>{{ fill(t.friends.whoIs, { name: view.name }) }}</h2>
+        <p class="hint">{{ t.friends.whoIsWhy }}</p>
+        <button v-for="one in guests" :key="one.id" type="button" class="friend-row" @click="isThem(one.id)">
           <Flight :name="one.name" :colour="one.colour" :size="42" />
           <span class="friend-who"><b>{{ one.name }}</b><span>{{ playedHere(one.id) }}</span></span>
-          <Icon name="chevron-right" />
         </button>
-      </section>
-    </template>
+        <button type="button" class="btn-primary" @click="asNew(view.name, view.link)">{{ fill(t.friends.newPlayer, { name: view.name }) }}</button>
+      </template>
 
-    <template v-else-if="guest">
-      <div class="friend-row">
-        <Flight :name="guest.name" :colour="guest.colour" :size="84" />
-        <span class="friend-who"><h2>{{ guest.name }}</h2><span>{{ t.friends.guest }} · {{ playedHere(guest.id) }}</span></span>
-      </div>
-      <FlightPicker :name="guest.name" :colour="guest.colour" @pick="players.setColour(guest.id, $event)" />
-      <section v-if="signedIn" class="friend-card" :aria-label="fill(t.friends.hasAccount, { name: guest.name })">
-        <h3>{{ fill(t.friends.hasAccount, { name: guest.name }) }}</h3>
-        <template v-if="link">
+      <template v-else-if="view.on === 'addFriend'">
+        <h2>{{ title }}</h2>
+        <section v-if="link" class="friend-card" :aria-label="t.friends.yourLink">
           <QrCode :text="link.url" :label="t.friends.qr" />
-          <p>{{ fill(t.friends.connectHow, { name: guest.name, code: link.code }) }}</p>
-          <button type="button" @click="copy">{{ t.friends.copy }}</button>
-        </template>
-        <template v-else>
-          <p class="hint">{{ fill(t.friends.connectWhy, { name: guest.name }) }}</p>
-          <button type="button" class="btn-primary" @click="makeLink(guest.id)">{{ fill(t.friends.connect, { name: guest.name }) }}</button>
-        </template>
-      </section>
-      <label class="friend-name">
-        {{ t.friends.name }}
-        <input :value="guest.name" maxlength="40" @change="players.renameProfile(guest.id, ($event.target as HTMLInputElement).value)" />
-      </label>
-      <button v-if="!removing" type="button" class="btn-danger" @click="removing = true">{{ t.friends.remove }}</button>
-      <div v-else role="alertdialog" :aria-label="t.friends.remove">
-        <p>{{ fill(t.friends.removeGuest, { name: guest.name }) }}</p>
-        <div class="controls">
-          <button type="button" class="btn-quiet" @click="removing = false">{{ t.friends.keep }}</button>
-          <button type="button" class="btn-danger-solid" @click="removeGuest(guest.id)">{{ t.friends.remove }}</button>
-        </div>
-      </div>
-    </template>
+          <p>{{ fill(t.friends.linkHow, { code: link.code }) }}</p>
+          <button type="button" class="btn-primary" @click="copy">{{ t.friends.copy }}</button>
+        </section>
+        <form class="friend-name" @submit.prevent="use">
+          <label>{{ t.friends.enter }}<input v-model="typed" placeholder="K7M-4QX" autocomplete="off" spellcheck="false" /></label>
+          <button type="submit" class="btn-primary" :disabled="!typed.trim()">{{ t.friends.use }}</button>
+        </form>
+      </template>
 
-    <template v-else-if="friend">
-      <div class="friend-row">
-        <Flight :name="friend.name" :colour="friend.colour" :size="84" />
-        <span class="friend-who"><h2>{{ friend.name }}</h2><span>{{ friend.pending ? t.friends.pending : friend.playerId ? playedHere(friend.playerId) : '' }}</span></span>
-      </div>
-      <label class="friend-name">
-        {{ fill(t.friends.rule, { name: friend.name }) }}
-        <select :value="friend.rule" @change="changeRule(friend.id, friend.rule, $event.target as HTMLSelectElement)">
-          <option v-for="one in RULES" :key="one" :value="one">{{ t.friends.rules[one] }}</option>
-        </select>
-      </label>
-      <button v-if="!friend.playerId" type="button" @click="linkTo(friend.name, async (playerId) => Boolean(await account.setRule(friend!.id, { rule: friend!.rule as Rule, playerId })))">
-        {{ t.friends.toPlayers }}
-      </button>
-      <button v-if="!removing" type="button" class="btn-danger" @click="removing = true">{{ t.friends.removeFriend }}</button>
-      <div v-else role="alertdialog" :aria-label="t.friends.removeFriend">
-        <p>{{ fill(t.friends.partFrom, { name: friend.name }) }}</p>
-        <div class="controls">
-          <button type="button" class="btn-quiet" @click="removing = false">{{ t.friends.keep }}</button>
-          <button type="button" class="btn-danger-solid" @click="removeFriend(friend.id)">{{ t.friends.removeFriend }}</button>
-        </div>
-      </div>
-    </template>
-
-    <template v-else-if="view.on === 'whoIs'">
-      <h2>{{ fill(t.friends.whoIs, { name: view.name }) }}</h2>
-      <p class="hint">{{ t.friends.whoIsWhy }}</p>
-      <button v-for="one in guests" :key="one.id" type="button" class="friend-row" @click="isThem(one.id)">
-        <Flight :name="one.name" :colour="one.colour" :size="42" />
-        <span class="friend-who"><b>{{ one.name }}</b><span>{{ playedHere(one.id) }}</span></span>
-      </button>
-      <button type="button" class="btn-primary" @click="asNew(view.name, view.link)">{{ fill(t.friends.newPlayer, { name: view.name }) }}</button>
-    </template>
-
-    <template v-else-if="view.on === 'addFriend'">
-      <h2>{{ t.friends.addFriend }}</h2>
-      <section v-if="link" class="friend-card" :aria-label="t.friends.yourLink">
-        <QrCode :text="link.url" :label="t.friends.qr" />
-        <p>{{ fill(t.friends.linkHow, { code: link.code }) }}</p>
-        <button type="button" class="btn-primary" @click="copy">{{ t.friends.copy }}</button>
-      </section>
-      <form class="friend-name" @submit.prevent="use">
-        <label>{{ t.friends.enter }}<input v-model="typed" placeholder="K7M-4QX" autocomplete="off" spellcheck="false" /></label>
-        <button type="submit" class="btn-primary" :disabled="!typed.trim()">{{ t.friends.use }}</button>
+      <form v-else-if="view.on === 'addGuest'" class="friend-name" @submit.prevent="addGuest">
+        <h2>{{ title }}</h2>
+        <p class="hint">{{ t.friends.guestWhat }}</p>
+        <label>{{ t.friends.name }}<input v-model="name" maxlength="40" /></label>
+        <button type="submit" class="btn-primary" :disabled="!name.trim()">{{ t.friends.add }}</button>
       </form>
-    </template>
-
-    <form v-else-if="view.on === 'addGuest'" class="friend-name" @submit.prevent="addGuest">
-      <h2>{{ t.friends.addGuest }}</h2>
-      <p class="hint">{{ t.friends.guestWhat }}</p>
-      <label>{{ t.friends.name }}<input v-model="name" maxlength="40" /></label>
-      <button type="submit" class="btn-primary" :disabled="!name.trim()">{{ t.friends.add }}</button>
-    </form>
-  </SidePanel>
+    </div>
+  </dialog>
 </template>

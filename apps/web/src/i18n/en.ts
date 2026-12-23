@@ -100,7 +100,6 @@ export const en = {
     back: 'Back',
     fullscreenOn: 'Fullscreen',
     fullscreenOff: 'Leave fullscreen',
-    close: 'Close',
   },
   setup: {
     title: 'New match',
@@ -1536,6 +1535,9 @@ export const en = {
     title: 'Friends',
     openWaiting: 'Friends: {n} waiting for you',
     me: 'Account of {name}',
+    details: 'Account details',
+    synced: 'Signed in · all matches synced',
+    close: 'Close',
     signIn: 'Sign in',
     colour: 'Colour',
     colourN: 'Colour {n}',
