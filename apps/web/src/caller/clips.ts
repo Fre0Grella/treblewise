@@ -40,15 +40,15 @@ export interface Clips {
   prepare(phrase: string): void;
 }
 
-/** The pack under `base` (ending in a slash), or null if it cannot be had. */
-export async function loadClips(audio: AudioContext, base: string): Promise<Clips | null> {
+/** The pack under `base` (ending in a slash), or null if it cannot be had. `loudness`, 0 to 1, is asked at every clip. */
+export async function loadClips(audio: AudioContext, base: string, loudness: () => number): Promise<Clips | null> {
   try {
     const indexResponse = await fetch(`${base}index.json`, { cache: 'no-cache' });
     if (!indexResponse.ok) return null;
     const index = (await indexResponse.json()) as ClipIndex;
     const packResponse = await fetch(`${base}${index.file}`);
     if (!packResponse.ok) return null;
-    return new WebAudioClips(audio, index, await packResponse.arrayBuffer());
+    return new WebAudioClips(audio, index, await packResponse.arrayBuffer(), loudness);
   } catch {
     return null;
   }
@@ -64,9 +64,9 @@ class WebAudioClips implements Clips {
     private readonly audio: AudioContext,
     private readonly index: ClipIndex,
     private readonly pack: ArrayBuffer,
+    private readonly loudness: () => number,
   ) {
     this.output = audio.createGain();
-    this.output.gain.value = CLIP_GAIN;
     this.output.connect(audio.destination);
   }
 
@@ -78,6 +78,7 @@ class WebAudioClips implements Clips {
       const source = this.audio.createBufferSource();
       source.buffer = clip.buffer;
       source.connect(this.output);
+      this.output.gain.value = CLIP_GAIN * this.loudness();
       const done = () => {
         clearTimeout(said);
         resolve(true);

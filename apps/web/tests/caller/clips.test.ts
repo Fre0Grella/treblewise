@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { spokenLength } from '@/caller/clips.js';
+import { loadClips, spokenLength } from '@/caller/clips.js';
 
 /** A clip: `voice` seconds at full level, then `room` seconds of tail 40 dB down. */
 function clip(voice: number, room: number, sampleRate = 8000) {
@@ -16,5 +16,27 @@ describe('where a clip\'s words end', () => {
 
   it('is the whole clip when it has no tail', () => {
     expect(spokenLength(clip(0.4, 0))).toBeCloseTo(0.4, 2);
+  });
+});
+
+describe('the volume', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is asked again at every clip', async () => {
+    vi.stubGlobal('fetch', async (path: string) => (path.endsWith('.json') ? Response.json({ file: 'a.mp3', clips: { bull: [0, 1] } }) : new Response(new Uint8Array(1))));
+    const gain = { value: 0 };
+    const audio = {
+      state: 'running',
+      createGain: () => ({ gain, connect: () => undefined }),
+      createBufferSource: () => ({ connect: () => undefined, start: () => undefined }),
+      decodeAudioData: async () => clip(0.01, 0),
+    } as unknown as AudioContext;
+    let volume = 1;
+    const clips = (await loadClips(audio, '/', () => volume))!;
+    await clips.play('Bull');
+    const full = gain.value;
+    volume = 0.5;
+    await clips.play('Bull');
+    expect(gain.value).toBe(full / 2);
   });
 });

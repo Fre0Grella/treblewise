@@ -11,6 +11,9 @@ it('changes the same settings as a match does, and loads a backup', async () => 
   await fireEvent.click(screen.getByRole('switch', { name: /^camera/i }));
   expect(useSettingsStore().settings.keepFrames).toBe(true);
 
+  await fireEvent.change(screen.getByRole('slider', { name: /caller volume/i }), { target: { value: '0.5' } });
+  expect(useSettingsStore().settings.callerVolume).toBe(0.5);
+
   const file = new File(['not a backup'], 'x.json');
   await fireEvent.change(screen.getByLabelText(/load a file/i), { target: { files: [file] } });
   await vi.waitFor(() => expect(screen.getByRole('status').textContent).not.toBe(''));

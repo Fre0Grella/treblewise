@@ -114,6 +114,13 @@ export class ClipCaller implements CallerVoice {
   }
 }
 
+/** The clips and the names alike, so neither drops out beside the other. */
+let loudness = 1;
+/** `volume` is a slider's, 0 to 1. Squared: the ear hears halves, not differences. */
+export function setCallerVolume(volume: number): void {
+  loudness = Math.min(1, Math.max(0, volume)) ** 2;
+}
+
 class BrowserSpeech implements Speech {
   readonly available = typeof window !== 'undefined' && 'speechSynthesis' in window;
   private local: SpeechSynthesisVoice | null = null;
@@ -136,7 +143,7 @@ class BrowserSpeech implements Speech {
     return new Promise((done) => {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = SPEECH_RATE;
-      utterance.volume = 1;
+      utterance.volume = loudness;
       if (this.local) utterance.voice = this.local;
       if (kind === 'name') utterance.onstart = () => setTimeout(done, nameSeconds(text) * 1000);
       utterance.onend = () => done();
@@ -159,7 +166,7 @@ function clipsFor(locale: string): Promise<Clips | null> {
   let pack = packs.get(locale);
   if (!pack) {
     const audio = audioContext();
-    pack = audio ? loadClips(audio, `${import.meta.env.BASE_URL}caller/${locale}/`) : Promise.resolve(null);
+    pack = audio ? loadClips(audio, `${import.meta.env.BASE_URL}caller/${locale}/`, () => loudness) : Promise.resolve(null);
     packs.set(locale, pack);
     // Not there (offline on the first visit): try again at the next call.
     void pack.then((clips) => {

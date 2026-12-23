@@ -12,6 +12,7 @@ import { defineStore } from 'pinia';
 import { computed, watch } from 'vue';
 
 import { createAccount, NO_ACCOUNT, type AccountState } from '../account/sync.js';
+import { setCallerVolume } from '../caller/caller.js';
 import { hookUpCaller } from '../caller/hookup.js';
 import { playBust } from '../caller/sounds.js';
 import { withFriend } from '../online/copy.js';
@@ -32,6 +33,7 @@ export type { ThrowOptions } from './matches.js';
 export const useSettingsStore = defineStore('settings', () => {
   const state = refsOf<SettingsState>({ settings: DEFAULT_SETTINGS });
   const settings = createSettings(refSlice(state));
+  watch(() => state.settings.value.callerVolume, setCallerVolume, { immediate: true });
 
   return {
     ...state,

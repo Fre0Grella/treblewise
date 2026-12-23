@@ -12,7 +12,7 @@ import { withIds } from '../online/copy.js';
 import { listMatches, listProfiles, loadSettings, mergeIn, saveSetting } from './db.js';
 import { DEFAULT_SETTINGS, type Profile, type Settings, type StoredMatch } from './types.js';
 
-const PREFERENCES = ['callerEnabled', 'callNames', 'soundsEnabled', 'entryMode', 'keepFrames', 'keepPhotos', 'autoscoreGames'] as const;
+const PREFERENCES = ['callerEnabled', 'callerVolume', 'callNames', 'soundsEnabled', 'entryMode', 'keepFrames', 'keepPhotos', 'autoscoreGames'] as const;
 
 export interface Backup {
   app: 'treblewise';

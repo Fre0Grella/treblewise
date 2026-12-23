@@ -119,6 +119,8 @@ export interface Profile {
 
 export interface Settings {
   callerEnabled: boolean;
+  /** How loud, from 0 to 1. */
+  callerVolume: number;
   /**
    * Whether the caller says the players' names. A name is said by the
    * browser's own voice, not the caller's (caller/caller.ts), and some would
@@ -188,6 +190,7 @@ export interface AccountRecord {
 
 export const DEFAULT_SETTINGS: Settings = {
   callerEnabled: true,
+  callerVolume: 1,
   callNames: true,
   soundsEnabled: true,
   entryMode: 'board',

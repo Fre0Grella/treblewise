@@ -77,6 +77,15 @@ describe('the top right', () => {
     expect(told).toEqual([]);
   });
 
+  it('has the whole account in its panel, my name included', async () => {
+    await signedIn();
+    await press(/account of marco/i);
+    for (const name of [/sync now/i, /sign out/i, /delete the account/i, /colour 2/i]) expect(screen.getByRole('button', { name })).toBeDefined();
+    await fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Marco G.' } });
+    await vi.waitFor(() => expect(usePlayersStore().profiles[0]!.name).toBe('Marco G.'));
+    expect(told).toContainEqual({ path: '/api/account', method: 'PUT', body: { name: 'Marco G.', playerId: 'p-me' } });
+  });
+
   it('keeps the guests without an account, and stays out of a match and of the first page', async () => {
     const { router } = await renderAt('/settings', () => (usePlayersStore().profiles = [profile('sofia', 'Sofia')]));
     await press(/^friends$/i);

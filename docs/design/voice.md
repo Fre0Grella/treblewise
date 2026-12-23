@@ -54,6 +54,8 @@ score in an Italian voice).
   voices go on with most of a second of silence before they say they are done.
   "Names off", beside the caller in a game, leaves them out: "you require
   forty" alone, and no "to throw".
+- **Volume.** One slider for the clips and the names together. Full is the
+  balance above: a name cannot go louder, so the clips do not either.
 - **Sounds.** Under the caller, the game plays a dart going in, a bust, and
   the turn passing (`caller/sounds.ts`), picked by ear against the caller.
   The dart and the glass of a bust are short CC0 recordings from Freesound

@@ -365,14 +365,29 @@ h2 {
 .corner {
   position: absolute;
   top: max(var(--space-4), env(safe-area-inset-top));
-  right: max(var(--space-3), env(safe-area-inset-right));
+  right: var(--page-edge);
   z-index: 3;
   display: flex;
   gap: var(--space-2);
 }
 
 .app:has(> .app-fullscreen) .corner {
-  right: calc(max(var(--space-2), env(safe-area-inset-right)) + 40px);
+  right: calc(var(--page-edge) + 36px);
+}
+
+/* In line with the right edge of the page under it (.screen, .lobby-content), fullscreen included. */
+.app:has(> .corner) {
+  --page-width: 1180px;
+  --page-padding: max(var(--space-4), env(safe-area-inset-right));
+  --page-edge: calc(max(0px, (100% - var(--page-width)) / 2) + var(--page-padding));
+}
+
+.app:has(> .corner):has(.lobby) {
+  --page-width: 760px;
+}
+
+.app:has(> .corner) .app-fullscreen {
+  right: calc(var(--page-edge) - var(--space-3));
 }
 
 .corner-btn {
@@ -400,16 +415,15 @@ h2 {
   white-space: nowrap;
 }
 
-.corner-account {
-  top: 52px;
-  right: 0;
-  gap: var(--space-4);
-  padding: var(--space-4);
-}
-
 @media (min-width: 900px) {
   .app:has(> .corner) {
     --corner: 340px;
+    --page-padding: var(--space-6);
+  }
+
+  .app:has(> .corner):has(.lobby) {
+    --page-width: 1440px;
+    --page-padding: var(--space-7);
   }
 
   .corner-name {
@@ -461,10 +475,10 @@ h2 {
   box-shadow: inset 0 0 0 2px var(--text);
 }
 
-/* ---------- friends and guests (components/FriendsPanel.vue) ---------- */
+/* ---------- the side panels (components/ui/SidePanel.vue): friends, and the account ---------- */
 
 /* From the right on a computer; on a phone, the whole screen. */
-.friends {
+.side-panel {
   position: fixed;
   inset: 0 0 0 auto;
   width: min(440px, 100%);
@@ -479,31 +493,42 @@ h2 {
   color: var(--text);
 }
 
-.friends::backdrop {
+.side-panel::backdrop {
   background: var(--scrim);
 }
 
-.friends-page,
-.friends section,
+.side-panel-page,
+.side-panel section,
+.account-details,
+.friend-card,
 .friend-name {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
 
-.friends-page {
+.side-panel-page,
+.account-details {
   gap: var(--space-5);
+}
+
+/* On its own page: no wider than in the panel. */
+.account-details {
+  max-width: 440px;
+}
+
+.side-panel-page {
   min-height: 100%;
   padding: max(var(--space-4), env(safe-area-inset-top)) var(--space-4) var(--space-6);
 }
 
-.friends-page > * {
+.side-panel-page > * {
   flex: none;
   margin: 0;
 }
 
-.friends-head,
-.friends h3 {
+.side-panel-head,
+.side-panel h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -512,19 +537,21 @@ h2 {
   margin: 0;
 }
 
-.friends h3 {
+.side-panel h3 {
   color: var(--text-dim);
   font-family: var(--font-display);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
-.friends h2,
-.friends p {
+.side-panel h2,
+.side-panel p,
+.account-details h3,
+.account-details p {
   margin: 0;
 }
 
-.friends-page h2 {
+.side-panel-page h2 {
   overflow-wrap: anywhere;
 }
 
@@ -584,6 +611,10 @@ button.friend-row:hover:not(:disabled) {
   padding: var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--bg-hover);
+}
+
+.friend-card > button:not(.btn-primary) {
+  background: var(--bg-raised);
 }
 
 .friend-card .qr {
@@ -851,6 +882,26 @@ input:focus-visible {
 
 .switch:hover:not(:disabled) {
   background: none;
+}
+
+/* The caller's volume, a row like the switches. */
+.volume {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 52px;
+  border-bottom: 1px solid var(--bg-hover);
+  font-weight: 500;
+}
+
+.volume input {
+  width: 50%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--accent);
 }
 
 .switch-text {

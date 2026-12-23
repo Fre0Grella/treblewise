@@ -7,6 +7,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+import AccountDetails from '../components/AccountDetails.vue';
 import ScreenShell from '../components/ui/ScreenShell.vue';
 import { fill, useStrings } from '../i18n/index.js';
 import { PATHS } from '../router/paths.js';
@@ -69,20 +70,9 @@ async function finish() {
   busy.value = false;
 }
 
-const status = computed(() => {
-  if (account.syncing) return t.account.syncing;
-  if (account.trouble) return t.account.trouble[account.trouble];
-  return account.lastSync ? fill(t.account.synced, { time: new Date(account.lastSync).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }) : '';
-});
-
-const confirmErase = ref(false);
-/** Signing out or deleting could not be asked of the server. */
+/** Signing out could not be asked of the server. */
 const notDone = ref(false);
 const signOut = async () => void (notDone.value = !(await account.signOut()));
-async function erase() {
-  notDone.value = !(await account.erase());
-  confirmErase.value = false;
-}
 </script>
 
 <template>
@@ -115,22 +105,7 @@ async function erase() {
       </template>
     </section>
 
-    <section v-else-if="account.account && account.trouble !== 'signed_out'" class="panel" :aria-label="t.account.title">
-      <h2>{{ account.account.name }}</h2>
-      <p class="hint">{{ account.account.email }}</p>
-      <p role="status">{{ status }}</p>
-      <div class="controls">
-        <button type="button" :disabled="account.syncing" @click="account.sync()">{{ t.account.syncNow }}</button>
-        <button type="button" class="btn-quiet" @click="signOut">{{ t.account.signOut }}</button>
-        <button type="button" class="btn-quiet" @click="confirmErase = true">{{ t.account.erase }}</button>
-      </div>
-      <div v-if="confirmErase" class="controls" role="alertdialog" :aria-label="t.account.erase">
-        <p>{{ t.account.eraseConfirm }}</p>
-        <button type="button" class="btn-quiet" @click="confirmErase = false">{{ t.account.keep }}</button>
-        <button type="button" class="btn-danger-solid" @click="erase">{{ t.account.erase }}</button>
-      </div>
-      <p v-if="notDone" class="warning" role="alert">{{ t.account.trouble.offline }}</p>
-    </section>
+    <AccountDetails v-else-if="account.account && account.trouble !== 'signed_out'" />
 
     <section v-else class="panel" :aria-label="t.account.signIn">
       <p v-if="failed" class="warning" role="alert">{{ failed }}</p>
@@ -144,6 +119,5 @@ async function erase() {
         {{ t.account.stored }} <RouterLink :to="PATHS.privacy">{{ t.privacy.title }}</RouterLink>
       </p>
     </section>
-
   </ScreenShell>
 </template>

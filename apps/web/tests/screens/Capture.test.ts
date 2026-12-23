@@ -99,7 +99,7 @@ vi.mock('@/vision/changeGate.js', () => ({
   changesAt: async (...args: unknown[]) => (args[5] as unknown[]).map(() => hooks.change),
 }));
 
-vi.mock('@/caller/caller.js', () => ({ caller: () => ({ say: () => undefined }), unlockCaller: () => undefined }));
+vi.mock('@/caller/caller.js', () => ({ caller: () => ({ say: () => undefined }), unlockCaller: () => undefined, setCallerVolume: () => undefined }));
 
 vi.mock('@/storage/frames.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/storage/frames.js')>()),
