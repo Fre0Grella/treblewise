@@ -33,3 +33,4 @@ apps/web/public/models/
 # Wrangler: local secrets and state
 .dev.vars
 .wrangler/
+dist-pages/

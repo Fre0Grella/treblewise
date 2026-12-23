@@ -57,6 +57,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/web/dist
+      # The new address: the same app, built to be served from the root.
+      - name: Build for treblewise.pages.dev
+        run: |
+          npm run build --workspace @treblewise/web -- --outDir dist-pages
+          if [ -d apps/web/dist/models ]; then cp -r apps/web/dist/models apps/web/dist-pages/; fi
+        env:
+          SITE_URL: https://treblewise.pages.dev/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: treblewise-pages
+          path: apps/web/dist-pages
+          retention-days: 1
 
   deploy:
     needs: build
@@ -75,6 +87,30 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # The app at treblewise.pages.dev. The token also needs Cloudflare Pages: Edit.
+  cloudflare:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: treblewise-pages
+          path: apps/web/dist-pages
+      - name: Deploy to Cloudflare Pages
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID not set: treblewise.pages.dev was not deployed"
+            exit 0
+          fi
+          npx -y wrangler@4 pages deploy dist-pages --project-name treblewise --branch main
 
   # The contributions Worker (apps/contributions): its D1 migrations, then the
   # Worker. Skipped, without failing the site's deploy, until the token is set.

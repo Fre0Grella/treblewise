@@ -49,7 +49,7 @@ export interface Env {
   /** Held only by the home server (Wrangler secret). */
   ADMIN_TOKEN: string;
   TURNSTILE_SECRET: string;
-  /** The app's origin, the only one CORS lets send. */
+  /** The app's origins, separated by spaces: the only ones CORS lets send. */
   ALLOWED_ORIGIN: string;
 }
 
@@ -61,7 +61,9 @@ export default {
     const { pathname } = new URL(request.url);
 
     if (pathname === '/contributions') {
-      const cors = { 'access-control-allow-origin': env.ALLOWED_ORIGIN, vary: 'origin' };
+      const allowed = env.ALLOWED_ORIGIN.split(' ');
+      const origin = request.headers.get('origin') ?? '';
+      const cors = { 'access-control-allow-origin': allowed.includes(origin) ? origin : allowed[0]!, vary: 'origin' };
       if (request.method === 'OPTIONS') {
         return new Response(null, {
           status: 204,

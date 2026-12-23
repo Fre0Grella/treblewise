@@ -1,17 +1,17 @@
 <p align="center">
-  <a href="https://fre0grella.github.io/treblewise/">
+  <a href="https://treblewise.pages.dev/">
     <img src="docs/assets/banner.svg" alt="treblewise: darts, scored properly" width="100%">
   </a>
 </p>
 
 <p align="center">
-  <a href="https://fre0grella.github.io/treblewise/"><img alt="Play it in your browser" src="https://img.shields.io/badge/play-in_your_browser-c0182f?style=for-the-badge"></a>
+  <a href="https://treblewise.pages.dev/"><img alt="Play it in your browser" src="https://img.shields.io/badge/play-in_your_browser-c0182f?style=for-the-badge"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-00713c?style=for-the-badge"></a>
   <a href="https://ko-fi.com/freogrella"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/ko--fi-support-eacf75?style=for-the-badge&logo=ko-fi&logoColor=15130f&labelColor=15130f"></a>
 </p>
 
 <p align="center">
-  <b><a href="https://fre0grella.github.io/treblewise/">Play it</a></b> ·
+  <b><a href="https://treblewise.pages.dev/">Play it</a></b> ·
   <a href="#what-comes-next">Roadmap</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>

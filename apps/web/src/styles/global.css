@@ -1988,6 +1988,16 @@ input:focus-visible {
 /* A passing note at the foot of the screen ("Saved for training"). */
 /* Its own width, not half the screen's: a fixed box at left 50% is otherwise
    squeezed into what is left of the screen to the right of that. */
+.moved-notice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-8);
+  background: var(--tonal);
+  font-size: var(--text-sm);
+}
+
 .update-prompt {
   display: flex;
   align-items: center;

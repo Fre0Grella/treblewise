@@ -147,13 +147,14 @@ The phone only sends video, and a full-size photograph when asked. See
 ```mermaid
 flowchart LR
   push[push to main] --> check[checks:<br/>types, tests, build]
-  check --> pages[GitHub Pages:<br/>app + newest model]
+  check --> pages[Cloudflare Pages and GitHub Pages:<br/>app + newest model]
   check --> worker[Cloudflare Worker:<br/>migrations, then code]
   rel[Publish model workflow] --> check
 ```
 
-- The site is <https://fre0grella.github.io/treblewise/>. A red check never
-  reaches it.
+- The site is <https://treblewise.pages.dev/>. The old address,
+  <https://fre0grella.github.io/treblewise/>, gets the same build and says where
+  the new one is. A red check never reaches either.
 - The deploy downloads the newest `model-*` release, checks it against its model
   card and writes `models/manifest.json`. The app checks the SHA-256 again.
 - A new version waits until the player presses "Reload", never mid-match.

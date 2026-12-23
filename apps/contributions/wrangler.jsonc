@@ -25,6 +25,6 @@
       },
     ],
   },
-  "vars": { "ALLOWED_ORIGIN": "https://fre0grella.github.io" },
+  "vars": { "ALLOWED_ORIGIN": "https://treblewise.pages.dev https://fre0grella.github.io" },
   // Secrets, set with `wrangler secret put`: ADMIN_TOKEN, TURNSTILE_SECRET.
 }

@@ -479,7 +479,7 @@ export const en = {
         title: 'Where',
         body: [
           'Only in this browser, on this device. Nothing is sent to the developer or to anyone else unless you contribute photographs (below): there is no account, no analytics, no advertising and no cookie.',
-          'The app is served by GitHub Pages. Like any web host, GitHub receives the usual details of each request (your IP address, your browser, the file asked for) when the app loads. The developer does not receive them.',
+          'The app is served by Cloudflare Pages at treblewise.pages.dev, and by GitHub Pages at the old address. Like any web host, they receive the usual details of each request (your IP address, your browser, the file asked for) when the app loads. The developer does not receive them.',
         ],
       },
       {
@@ -1399,6 +1399,12 @@ export const en = {
     broken: '{n} matches in the file could not be read, and were left out.',
     notBackup: 'This is not a treblewise backup. Nothing changed.',
     loadFailed: 'The file could not be saved on this device. Nothing was removed: try again.',
+  },
+  /** Shown at the old address only. */
+  moved: {
+    before: 'treblewise has a new address:',
+    after: 'Your matches stay here until you bring them: save them to a file, then load it there.',
+    action: 'Go to Backup',
   },
   /** Two players side by side, as at the end of a leg and in a past match. */
   headToHead: {

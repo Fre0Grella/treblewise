@@ -87,6 +87,14 @@ describe('POST /contributions', () => {
     ]);
   });
 
+  it('answers each of the app\'s addresses, and no other', async () => {
+    env.ALLOWED_ORIGIN = 'https://new.example https://app.example';
+    const allowed = async (origin: string) => (await upload(ZIP, { origin })).headers.get('access-control-allow-origin');
+    expect(await allowed('https://app.example')).toBe('https://app.example');
+    expect(await allowed('https://new.example')).toBe('https://new.example');
+    expect(await allowed('https://evil.example')).toBe('https://new.example');
+  });
+
   it('refuses, and stores nothing, when a check fails', async () => {
     const cases: [() => Promise<Response>, number][] = [
       [() => upload(ZIP, { 'x-contribution-id': 'c_lower' }), 400],
