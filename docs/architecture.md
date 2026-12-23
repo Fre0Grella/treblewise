@@ -25,12 +25,12 @@ and correct, with manual entry good enough to be the whole product.
 1–8 players or teams at one board; a spoken caller; checkout routes; statistics;
 one device, or a phone as the camera of a laptop.
 
-**Not today:** bot opponents, accounts and cloud sync, native apps, soft-tip
-boards. [Accounts](design/accounts-and-sync.md) are designed, not built.
+**Not today:** bot opponents, sharing a match between two accounts, native
+apps, soft-tip boards.
 
 **Free, with no limits, and staying that way:** scoring, camera autoscoring,
 every game, statistics on your device, and online matches with a friend.
-Accounts and sync will be free too, with a storage limit per account. Nothing is
+Accounts and sync are free too, with a storage limit per account. Nothing is
 for sale today. If something paid ever comes, it will be new, never something
 taken away.
 
@@ -89,11 +89,13 @@ flowchart TB
     ST --> DB[(storage: IndexedDB)]
     CO[contribute]
     ON[online] --> ST
+    AC[account] --> DB
   end
   web --> core["packages/core<br/>board, rules, statistics, homography, board finder"]
   CO -->|HTTPS| W["apps/contributions<br/>Cloudflare Worker, D1, R2"]
   W --> core
-  ON -->|WebSocket| R["apps/api<br/>Cloudflare Worker, rooms"]
+  ON -->|WebSocket| R["apps/api<br/>Cloudflare Worker, rooms, D1"]
+  AC -->|HTTPS| R
   R --> core
   ml["ml/: Python, PyTorch"] -->|ONNX model| V
 ```
@@ -111,6 +113,7 @@ flowchart TB
 | `apps/web/storage` | The only code that touches IndexedDB | [Storage](#storage) |
 | `apps/web/contribute`, `apps/contributions` | Sends labelled photos to train on | [Photo contributions](design/photo-contributions.md) |
 | `apps/web/online`, `apps/api` | A match with a friend at another board: two equal copies, and the room between them | [Remote matches](design/remote-matches.md) |
+| `apps/web/account`, `apps/api` | Sign-in, and the same finished matches on all of a player's devices | [Accounts and sync](design/accounts-and-sync.md) |
 | `ml/` | Trains, evaluates and exports the tip model | [ml/README](../ml/README.md) |
 
 ## 6. Runtime

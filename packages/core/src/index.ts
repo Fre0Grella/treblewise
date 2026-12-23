@@ -22,4 +22,5 @@ export * from './vision/quality.js';
 export * from './vision/tips.js';
 export * from './vision/boardFinder/index.js';
 export * from './contribution.js';
+export * from './account.js';
 export * from './online.js';

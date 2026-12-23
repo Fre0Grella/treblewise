@@ -1,7 +1,7 @@
 /**
- * The API at treblewise.pages.dev/api, reached only through the Pages site
- * (apps/web/functions). It opens rooms for online matches and passes each
- * socket to its room (room.ts).
+ * The API at treblewise.pages.dev/api and /auth, reached only through the
+ * Pages site (apps/web/functions). It opens rooms for online matches and passes
+ * each socket to its room (room.ts), and keeps the accounts (accounts.ts).
  *
  * It must never bill: new rooms are counted per day, well under the free
  * tier, which other projects of the account share.
@@ -9,6 +9,7 @@
 
 import { newRoomCode, readRoomCode } from '@treblewise/core';
 
+import { accountRoute, signIn, type AccountsEnv } from './accounts.js';
 import { ROOMS_PER_DAY, spend } from './budget.js';
 import { checkRelay, type RelayEnv } from './relay.js';
 
@@ -20,9 +21,9 @@ interface RoomNamespace {
   idFromName(name: string): unknown;
   get(id: unknown): { fetch(request: Request): Promise<Response> };
 }
-export interface Env extends RelayEnv {
+export interface Env extends RelayEnv, AccountsEnv {
   ROOMS: RoomNamespace;
-  /** Set by `npm run dev` only: the local runtime has no jurisdictions. */
+  /** Set by `npm run dev` only: the local runtime has no jurisdictions, and Google sends people back to localhost. */
   LOCAL?: string;
   CALLS: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
@@ -39,9 +40,12 @@ export default {
 
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
+    const account = await accountRoute(request, env);
+    if (account) return account;
     const socket = /^\/api\/rooms\/([^/]+)\/socket$/.exec(pathname);
-    if (pathname !== '/api/rooms' && !socket) return fail(404, 'not_found');
+    if (pathname !== '/api/rooms' && pathname !== '/auth/google' && !socket) return fail(404, 'not_found');
     if (!(await env.CALLS.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' })).success) return fail(429, 'rate_limited');
+    if (pathname === '/auth/google') return signIn(request, env);
 
     if (socket) {
       const code = readRoomCode(socket[1]!);

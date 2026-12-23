@@ -2,11 +2,11 @@
  * Local storage: matches as append-only event logs, captured frames, and a few
  * settings.
  *
- * Everything stays on the device. A `SyncAdapter` boundary is deliberately not
- * introduced yet — there is nothing to sync with — but this module is the only
- * place that touches persistence, so adding one later is a single file.
+ * This is the original of everything. An account keeps a copy of the finished
+ * matches and the players (account/sync.ts); the rest never leaves the device.
  */
 
+import type { GameConfig, PlayerConfig } from '@treblewise/core';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 
 import {
@@ -327,6 +327,54 @@ export async function mergeIn(matches: readonly StoredMatch[], profiles: readonl
   }
   await tx.done;
   return added;
+}
+
+/**
+ * Gives players new ids, in the list and in every match they are in, all of it
+ * or nothing. Statistics follow the id, so none may be missed. `rename` puts
+ * new ids in a match's setup.
+ */
+export async function replaceIds(
+  ids: Readonly<Record<string, string>>,
+  rename: (config: GameConfig, player: (was: PlayerConfig) => PlayerConfig) => GameConfig,
+): Promise<void> {
+  const idOf = (id: string) => (Object.hasOwn(ids, id) ? ids[id]! : id);
+  /** Every id a player ever had here leads to the one they have now. */
+  const replaced = (before: unknown) => ({ ...Object.fromEntries(Object.entries((before ?? {}) as Record<string, string>).map(([old, id]) => [old, idOf(id)])), ...ids });
+  const changed = (match: StoredMatch): StoredMatch | null =>
+    match.config.players.some(({ id, temporary }) => !temporary && idOf(id) !== id)
+      ? {
+          ...match,
+          config: rename(match.config, (was) => (was.temporary ? was : { ...was, id: idOf(was.id) })),
+          ...(match.online ? { online: { ...match.online, me: idOf(match.online.me) } } : {}),
+        }
+      : null;
+  const database = await db();
+  if (!database) {
+    for (const match of memory.matches.values()) {
+      const next = changed(match);
+      if (next) memory.matches.set(next.id, stored(next));
+    }
+    for (const profile of [...memory.profiles.values()]) {
+      if (idOf(profile.id) === profile.id) continue;
+      memory.profiles.delete(profile.id);
+      memory.profiles.set(idOf(profile.id), { ...profile, id: idOf(profile.id) });
+    }
+    memory.settings.set('replacedIds', replaced(memory.settings.get('replacedIds')));
+    return;
+  }
+  const tx = database.transaction(['matches', 'profiles', 'settings'], 'readwrite');
+  for (let cursor = await tx.objectStore('matches').openCursor(); cursor; cursor = await cursor.continue()) {
+    const next = changed(cursor.value);
+    if (next) await cursor.update(next);
+  }
+  for (const profile of await tx.objectStore('profiles').getAll()) {
+    if (idOf(profile.id) === profile.id) continue;
+    await tx.objectStore('profiles').delete(profile.id);
+    await tx.objectStore('profiles').put({ ...profile, id: idOf(profile.id) });
+  }
+  await tx.objectStore('settings').put(replaced(await tx.objectStore('settings').get('replacedIds')), 'replacedIds');
+  await tx.done;
 }
 
 /**

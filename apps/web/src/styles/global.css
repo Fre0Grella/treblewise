@@ -2018,6 +2018,15 @@ input:focus-visible {
   color: var(--text);
 }
 
+.account-twin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .online-video-views {
   max-width: 540px;
   display: grid;

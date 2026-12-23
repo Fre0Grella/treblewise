@@ -1,32 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 
 import type { FromRoom, ToRoom } from '@treblewise/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ROOMS_PER_DAY, type Db, type Statement } from '../src/budget.js';
+import { ROOMS_PER_DAY } from '../src/budget.js';
 import worker, { type Env } from '../src/index.js';
 import { checkRelay, giveRelay, RELAY, type RelayEnv } from '../src/relay.js';
+import { database } from './database.js';
 import { LASTS, Room, SILENT_MS, type RoomSocket, type RoomState } from '../src/room.js';
-
-const migrations = ['0001_spent', '0002_relays'].map((name) => readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), 'utf8'));
-
-/** D1 on Node's own SQLite, so the real SQL runs. */
-function database(): Db {
-  const sqlite = new DatabaseSync(':memory:');
-  migrations.forEach((sql) => sqlite.exec(sql));
-  return {
-    prepare(sql) {
-      let values: unknown[] = [];
-      const statement: Statement = {
-        bind: (...bound) => ((values = bound), statement),
-        first: async <T>() => (sqlite.prepare(sql).get(...(values as never[])) as T) ?? null,
-        all: async <T>() => ({ results: sqlite.prepare(sql).all(...(values as never[])) as T[] }),
-      };
-      return statement;
-    },
-  };
-}
 
 /** Cloudflare's side: gives numbered access, reports the usage it is told, and records what is taken back. */
 function cloudflare() {
@@ -326,6 +306,9 @@ describe('the API', () => {
       ROOMS: namespace,
       CALLS: { limit: async () => ({ success: allowed }) },
       ...relayEnv(),
+      GOOGLE_CLIENT_ID: '',
+      GOOGLE_CLIENT_SECRET: '',
+      SYNC: { limit: async () => ({ success: true }) },
     };
   });
 

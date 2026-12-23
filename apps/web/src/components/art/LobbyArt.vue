@@ -15,7 +15,7 @@ import Dartboard from '../Dartboard.vue';
 import PairedModeArt from './PairedModeArt.vue';
 import SoloModeArt from './SoloModeArt.vue';
 
-export type LobbyArtKind = 'resume' | 'online' | 'newGame' | 'pairAgain' | 'camera' | 'review' | 'history' | 'stats' | 'leave';
+export type LobbyArtKind = 'resume' | 'online' | 'newGame' | 'pairAgain' | 'camera' | 'review' | 'history' | 'stats' | 'account' | 'leave';
 
 defineProps<{ kind: LobbyArtKind }>();
 
@@ -45,6 +45,17 @@ const LANDED = [
       <rect v-bind="LINE" :x="180" :y="222" :width="56" :height="40" :rx="8" :opacity="0.4" />
     </g>
     <text :x="68" :y="249" text-anchor="middle" :font-size="18" font-weight="650" fill="currentColor">T20</text>
+  </svg>
+
+  <!-- A phone and a computer with the same marks on both. -->
+  <svg v-else-if="kind === 'account'" class="lobby-art-svg" viewBox="0 0 400 300">
+    <rect v-bind="LINE" :x="50" :y="70" :width="90" :height="160" :rx="14" />
+    <rect v-bind="LINE" :x="200" :y="80" :width="160" :height="110" :rx="10" />
+    <path v-bind="LINE" d="M180 215 H380" />
+    <g v-for="x in [95, 280]" :key="x">
+      <circle v-bind="LINE" :cx="x" :cy="x === 95 ? 150 : 135" :r="26" stroke="var(--accent)" />
+      <circle v-bind="LINE" class="lobby-art-pulse" :cx="x" :cy="x === 95 ? 150 : 135" :r="6" stroke="var(--checkout)" />
+    </g>
   </svg>
 
   <!-- Two boards, far apart, and a line between them. -->

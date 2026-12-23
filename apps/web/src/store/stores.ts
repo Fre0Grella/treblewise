@@ -7,10 +7,12 @@
  * screens ask it.
  */
 
-import type { GameConfig, Hit, Point } from '@treblewise/core';
+import { reduceGame, type GameConfig, type Hit, type Point } from '@treblewise/core';
 import { defineStore } from 'pinia';
 import { computed, watch } from 'vue';
 
+import { createAccount, NO_ACCOUNT, type AccountState } from '../account/sync.js';
+import { serverId } from '../account/wire.js';
 import { hookUpCaller } from '../caller/hookup.js';
 import { playBust } from '../caller/sounds.js';
 import { withFriend } from '../online/copy.js';
@@ -65,8 +67,15 @@ export const useSettingsStore = defineStore('settings', () => {
 
 export const usePlayersStore = defineStore('players', () => {
   const state = refsOf<PlayersState>({ profiles: [], sessionGuests: [] });
-  const players = createPlayers(refSlice(state));
-  return { ...state, ...players };
+  const players = createPlayers(refSlice(state), () => useAccountStore().account !== null);
+  return {
+    ...state,
+    ...players,
+    async removeProfile(id: string) {
+      await players.removeProfile(id);
+      void useAccountStore().forgetPlayer(id);
+    },
+  };
 });
 
 export const useMatchesStore = defineStore('matches', () => {
@@ -101,7 +110,11 @@ export const useMatchesStore = defineStore('matches', () => {
       voice.heard(heard.calls);
       if (heard.busted && useSettingsStore().settings.soundsEnabled) playBust();
     },
-    remove: matches.remove,
+    async remove(id: string) {
+      const match = await getMatch(id);
+      await matches.remove(id);
+      if (match) void useAccountStore().forgetMatch(id, serverId(match));
+    },
     refreshHistory: matches.refreshHistory,
     /** Whether the dart bust its visit, for the game to play the bust; null when there was no throw. */
     throwDart(hit: Hit, options?: ThrowOptions): { busted: boolean } | null {
@@ -134,6 +147,31 @@ export const useMatchesStore = defineStore('matches', () => {
     },
     hush: () => voice.hush(),
   };
+});
+
+export const useAccountStore = defineStore('account', () => {
+  const state = refsOf<AccountState>(NO_ACCOUNT);
+  const account = createAccount(refSlice(state), {
+    fetch: (path, init) => fetch(path, init),
+    async changed() {
+      await rereadStores();
+      // The match in play may have got new player ids: the next dart is added to that copy.
+      const matches = useMatchesStore();
+      const now = matches.match && (await getMatch(matches.match.id));
+      if (!now || !matches.match || now.updatedAt < matches.match.updatedAt) return;
+      matches.match = now;
+      matches.snapshot = reduceGame(now.config, now.events);
+    },
+  });
+  // A match that ends, one corrected afterwards, a player added or renamed: sent at once, or later when offline.
+  watch(
+    () => {
+      const { match } = useMatchesStore();
+      return `${match?.finished ? match.updatedAt : ''} ${usePlayersStore().profiles.map(({ id, name }) => id + name).join()}`;
+    },
+    () => state.account.value && !state.syncing.value && void account.sync(),
+  );
+  return { ...state, ...account };
 });
 
 export const useOnlineStore = defineStore('online', () => {
@@ -225,4 +263,6 @@ export async function loadStores(): Promise<void> {
   lobby.session = recalled.session;
   lobby.mode = recalled.mode;
   void useOnlineStore().recall();
+  void useAccountStore().recall();
+  addEventListener('online', () => void useAccountStore().sync());
 }

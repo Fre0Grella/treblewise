@@ -35,7 +35,7 @@ for you, all running in the browser on a phone or a laptop.
 | 📈&nbsp;**Statistics** | Classical: 3-dart and first-9 average, checkout %, darts at double, a per-double table, scoring bands, the session trend. Positional: a heatmap, grouping along and across the sector, what happens when you go at your number, and an **aim map** built from your own spread. |
 | 📷&nbsp;**Autoscorer** | The camera reads each dart as it lands and proposes the score; you correct the odd one, and each correction is a labelled training sample that makes the next model sharper. |
 | 📱&nbsp;**Phone&nbsp;+&nbsp;laptop** | The phone is only a camera, the laptop runs the game. WebRTC, with the handshake carried by QR codes both ways: no signalling server, and it works on a hotspot with no internet. No webcam? A 103-character code instead. |
-| 🔒&nbsp;**Local&#8209;first** | Everything lives in IndexedDB on your device. No account, and the photos you label stay there until you export them. |
+| 🔒&nbsp;**Local&#8209;first** | Everything lives in IndexedDB on your device, and works with no account. Sign in only if you want your matches on all your devices. The photos you label stay there until you export them. |
 
 ## Quick start
 

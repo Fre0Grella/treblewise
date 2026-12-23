@@ -15,6 +15,7 @@ export const PATHS = {
   /** An invite is this address with the code after a `#`, which no server sees. */
   online: '/online',
   game: '/game',
+  account: '/account',
   history: '/history',
   match: '/history/:id',
   stats: '/stats',

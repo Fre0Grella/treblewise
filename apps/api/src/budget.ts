@@ -11,6 +11,8 @@ export interface Statement {
 }
 export interface Db {
   prepare(sql: string): Statement;
+  /** In one transaction: all of them or none. */
+  batch<T>(statements: Statement[]): Promise<{ results: T[] }[]>;
 }
 
 /** Takes one from today's budget; false once it is gone. In one statement, so two at once cannot both take the last. */

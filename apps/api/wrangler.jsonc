@@ -16,7 +16,11 @@
   // full speed must not get from our 900 GB to the billed 1,000 in between.
   "triggers": { "crons": ["* * * * *"] },
   // Secrets, set with `wrangler secret put`: TURN_KEY_ID, TURN_KEY_API_TOKEN,
-  // CF_ANALYTICS_TOKEN, ACCOUNT_ID.
+  // CF_ANALYTICS_TOKEN, ACCOUNT_ID, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET.
   // Calls a minute per IP: opening a room, or a socket coming back again and again.
-  "ratelimits": [{ "name": "CALLS", "namespace_id": "3302", "simple": { "limit": 30, "period": 60 } }],
+  "ratelimits": [
+    { "name": "CALLS", "namespace_id": "3302", "simple": { "limit": 30, "period": 60 } },
+    // Per account: the first sign-in sends a whole history, a match at a time.
+    { "name": "SYNC", "namespace_id": "3303", "simple": { "limit": 600, "period": 60 } },
+  ],
 }

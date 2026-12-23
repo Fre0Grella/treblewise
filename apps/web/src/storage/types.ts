@@ -159,6 +159,25 @@ export interface Settings {
   profilesSeeded: boolean;
   /** Contributions sent from this device, newest last: their IDs are what a withdrawal quotes. */
   contributions: { id: string; at: string; photos: number }[];
+  /** The account this device is signed in to, and what of it is here (account/sync.ts). */
+  account: AccountRecord | null;
+  /** The player ids replaced at the first sign-in, old to new: a backup made before still names the old ones. */
+  replacedIds: Record<string, string>;
+}
+
+export interface AccountRecord {
+  id: string;
+  email: string;
+  name: string;
+  /** Which player of the list is them. */
+  playerId: string;
+  /** The last of the account's changes seen here. */
+  since: number;
+  /** What the server has, as far as this device knows: each match's `updatedAt`, each player's name. */
+  matches: Record<string, number>;
+  players: Record<string, string>;
+  /** Deleted here, still to be said to the server. */
+  gone: { matches: string[]; players: string[] };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -174,4 +193,6 @@ export const DEFAULT_SETTINGS: Settings = {
   exposure: null,
   profilesSeeded: false,
   contributions: [],
+  account: null,
+  replacedIds: {},
 };

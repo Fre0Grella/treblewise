@@ -68,9 +68,13 @@ export function withUndo(match: OnlineMatch, from: Seat, eventId: unknown): Onli
   return match.events.at(-1)?.id === eventId && mayUndo(match, from) ? changed(match, match.events.slice(0, -1)) : null;
 }
 
-/** The config with the players' ids changed, in the line-up and wherever a game's setup names them. */
-function renamed(config: GameConfig, player: (was: PlayerConfig) => PlayerConfig): GameConfig {
+/** The config with the players' ids changed, in the line-up and wherever else they are named: the teams, a game's setup. */
+export function renamed(config: GameConfig, player: (was: PlayerConfig) => PlayerConfig): GameConfig {
   const next = { ...config, players: config.players.map(player) } as GameConfig;
+  if (config.teams) {
+    const idOf = new Map(config.players.map((was, i) => [was.id, next.players[i]!.id]));
+    next.teams = config.teams.map((team) => ({ ...team, members: team.members.map((id) => idOf.get(id) ?? id) }));
+  }
   if (config.mode === 'killer' && config.assigned && next.mode === 'killer') {
     const { assigned } = config;
     next.assigned = Object.fromEntries(config.players.flatMap((was, i) => (assigned[was.id] ? [[next.players[i]!.id, assigned[was.id]!]] : [])));

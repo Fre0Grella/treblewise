@@ -33,13 +33,14 @@ describe('the landing page', () => {
     expect(steps[1].textContent).toMatch(/board calibration/i);
     // And the other games (#22).
     expect(steps[2].textContent).toMatch(/more games/i);
-    // And playing online (#63).
+    // And playing online (#64).
     expect(steps[3].textContent).toMatch(/playing online/i);
-    expect(steps.map((step) => step.className.includes('is-now'))).toEqual([true, true, true, true, false, false]);
+    // And accounts (#63).
+    expect(steps[4].textContent).toMatch(/every device/i);
+    expect(steps.map((step) => step.className.includes('is-now'))).toEqual([true, true, true, true, true, false]);
     // The first step not done is the next one.
-    expect(steps[4].textContent).toMatch(/autoscorer accuracy/i);
-    expect(steps[4].className).toContain('is-next');
-    expect(steps[5].textContent).toMatch(/cloud sync/i);
+    expect(steps[5].textContent).toMatch(/autoscorer accuracy/i);
+    expect(steps[5].className).toContain('is-next');
   });
 
   it('puts the board behind the page as decoration, not as something to use', async () => {

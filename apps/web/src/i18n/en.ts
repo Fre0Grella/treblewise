@@ -411,16 +411,16 @@ export const en = {
         body: 'Invite a friend with a link, and play each at your own board. Both see every dart, and each other.',
       },
       {
+        when: 'Shipped',
+        done: true,
+        title: 'Your matches on every device',
+        body: 'Sign in with Google and your matches and statistics follow you. Only if you want it: without an account, everything stays on this device.',
+      },
+      {
         when: 'Next',
         done: false,
         title: 'Improve the autoscorer accuracy',
         body: 'Taught on more real boards, lights and throws, so the camera reads more darts right and you correct fewer.',
-      },
-      {
-        when: 'Later',
-        done: false,
-        title: 'Cloud sync with your Google account',
-        body: 'Sign in to keep your matches and statistics on every device. Only if you want it: without it, everything stays on this one.',
       },
     ],
     points: [
@@ -466,7 +466,7 @@ export const en = {
   // (issue #31). Change the date when the words change.
   privacy: {
     title: 'Privacy',
-    lead: 'What treblewise keeps, where, and how to delete it. In short: everything stays on your device, unless you play online or choose to contribute photographs.',
+    lead: 'What treblewise keeps, where, and how to delete it. In short: everything stays on your device, unless you sign in, play online or choose to contribute photographs.',
     updated: 'Last updated 23 December 2026.',
     sections: [
       {
@@ -484,7 +484,7 @@ export const en = {
       {
         title: 'Where',
         body: [
-          'Only in this browser, on this device. Nothing is sent to the developer or to anyone else unless you play online or contribute photographs (below): there is no account, no analytics, no advertising and no cookie.',
+          'Only in this browser, on this device. Nothing is sent to the developer or to anyone else unless you sign in, play online or contribute photographs (below). There is no analytics and no advertising. The only cookies are those that keep you signed in.',
           'The app is served by Cloudflare Pages at treblewise.pages.dev, and by GitHub Pages at the old address. Like any web host, they receive the usual details of each request (your IP address, your browser, the file asked for) when the app loads. The developer does not receive them.',
         ],
       },
@@ -492,6 +492,15 @@ export const en = {
         title: 'Pairing a phone and a computer',
         body: [
           'The phone sends its video and photographs straight to the computer over your local network. The two connect by showing each other QR codes, or by a short code you type or paste from one to the other: no server is involved, and nothing crosses the internet.',
+        ],
+      },
+      {
+        title: 'Your account',
+        body: [
+          'An account is optional. You sign in with Google, which tells us your email address and an account number, and learns that you use treblewise. We never see your password.',
+          'While you are signed in, the server keeps your email address, that number, your finished matches and the names of your players and teams, so your other devices can have them. That includes the names you gave to other people: tell them, or use nicknames. Guests go as “Guest”. Photographs, the camera setup and your settings are never sent. We use all this only to sync your devices. It is needed for the account you asked for, and we ask for nothing more.',
+          'It is kept on Cloudflare, in the EU, until you delete it. A match you delete leaves your account too. “Delete the account” erases everything at once; copies in the database’s backups go within 30 days. What is on your devices stays there.',
+          'You can save a copy of your matches at any time (Past matches, Backup), and write to the address below for anything else: to see, correct or erase what we keep. You can also complain to your country’s data protection authority; in Italy, the Garante. To have an account you must be at least 14, or older where your country asks for it.',
         ],
       },
       {
@@ -574,11 +583,11 @@ export const en = {
   terms: {
     title: 'Terms',
     lead: 'Short, because there is little to say: the app is free, and it comes with no promises.',
-    updated: 'Last updated 10 October 2026.',
+    updated: 'Last updated 23 December 2026.',
     sections: [
       {
         title: 'Free to use',
-        body: ['treblewise costs nothing. There is no account and nothing to sign up for.'],
+        body: ['treblewise costs nothing. You need no account; one is there, also free, if you want your matches on all your devices.'],
       },
       {
         title: 'No warranty',
@@ -647,6 +656,7 @@ export const en = {
       review: 'Check the photographs the autoscorer learns from: fix a mark, or throw a photograph away.',
       history: 'Every match you have played, to look back at or carry on.',
       stats: 'Averages, checkouts, and where your darts actually land.',
+      account: 'Your matches on all your devices, and safe if you lose one.',
       leave: 'Back to the start.',
       leavePaired: 'Back to the start. This ends the pairing with the phone.',
     },
@@ -1408,7 +1418,7 @@ export const en = {
     deleteConfirm: 'Delete for good',
     keep: 'Keep it',
     backup: 'Backup',
-    backupHint: 'Your matches live only in this browser. Save them to a file now and then: matches, players and settings, not photos.',
+    backupHint: 'Save your matches, players and settings to a file, or load one. Photos are not in it.',
     save: 'Save to a file',
     load: 'Load a file',
     loaded: '{matches} matches and {players} players added.',
@@ -1494,6 +1504,43 @@ export const en = {
       elsewhere: 'This match is open in another tab.',
       busy: 'Too many online matches today. Try again later.',
       offline: 'The server could not be reached. Try again.',
+    },
+  },
+  account: {
+    title: 'Account',
+    lead: 'Optional. Your matches on every device you sign in to.',
+    oldAddress: 'Accounts work at the new address:',
+    loading: 'One moment…',
+    what: [
+      'Finished matches and players are the same on all your devices, and safe if you lose one.',
+      'It is free, and everything still works without it, or with no connection.',
+      'Photographs, the camera setup and matches in progress stay on this device.',
+    ],
+    signIn: 'Sign in with Google',
+    stored: 'We store your email address, your players’ names and your matches, in the EU.',
+    failed: 'The sign-in did not work. Try again.',
+    noRoom: 'There is no room for new accounts right now. Everything on this device stays as it is.',
+    as: 'Signed in as {email}',
+    who: 'Which player is you?',
+    someoneElse: 'Someone else',
+    twin: 'Your account already has a {name}. The same person?',
+    same: 'Yes, the same',
+    different: 'No, another {name}',
+    uploads: 'Your finished matches and the names of your players go to your account. Guests go as “Guest”.',
+    start: 'Start syncing',
+    onlineFirst: 'Finish your online match first, or leave it. Then come back here.',
+    syncing: 'Syncing…',
+    synced: 'Everything is in your account, as of {time}.',
+    syncNow: 'Sync now',
+    signOut: 'Sign out',
+    erase: 'Delete the account',
+    eraseConfirm: 'This erases your account and its copy of your matches at once. What is on this device stays here, and on your other devices.',
+    keep: 'Keep it',
+    trouble: {
+      offline: 'The server could not be reached. Your matches are safe on this device, and go to your account later.',
+      later: 'Sync is paused for now: too much at once. Your matches are safe on this device, and go to your account later.',
+      full: 'Your account is full. New matches stay on this device only.',
+      signed_out: 'You were signed out. Sign in again to go on syncing.',
     },
   },
   /** Shown at the old address only. */

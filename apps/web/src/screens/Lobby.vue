@@ -121,6 +121,7 @@ const entries = computed<Entry[]>(() => [
   { id: 'review', label: t.review.open, description: t.lobby.describe.review, run: () => go(PATHS.review) },
   { id: 'history', label: t.lobby.history, description: t.lobby.describe.history, run: () => go(PATHS.history) },
   { id: 'stats', label: t.lobby.stats, description: t.lobby.describe.stats, run: () => go(PATHS.stats) },
+  { id: 'account', label: t.account.title, description: t.lobby.describe.account, run: () => go(PATHS.account) },
   {
     id: 'leave',
     label: t.lobby.leave,

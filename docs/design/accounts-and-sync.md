@@ -1,6 +1,7 @@
 # Accounts and cloud sync
 
-Status: **approved** 2026-12-22, not built. The study for issue #60.
+Status: **approved** 2026-12-22. Your own devices: **implemented** 2026-12-23.
+Claims, friends and shared matches: not built. The study for issue #60.
 
 A player signs in and finds their matches on every device, including those
 scored on a friend's phone. The app still works with no account and no
@@ -147,19 +148,27 @@ which are anonymous.
 | `POST /api/codes`, `POST /api/codes/:code` | Make a claim or friend code; use one |
 | `POST /api/matches/:id/answer` | Accept or refuse |
 | `PUT /api/contacts/:id` | Set the rule: ask, always, blocked |
-| `GET /api/account/export`, `DELETE /api/account` | Take everything; erase everything |
+| `GET`, `PUT`, `DELETE /api/account` | Who is signed in; which player is them; erase everything |
 
 ```sql
 accounts (id, google_sub, email, name, created_at)
 sessions (token_hash, account_id, expires_at)
 players  (account_id, id, name, linked_account, updated_at, deleted, seq)
-matches  (id, scored_by, updated_at, body)            -- body: gzipped, no player names
+matches  (id, scored_by, updated_at, size, body)      -- body: gzipped, in base64, no player names
 seats    (match_id, player_id, name, account_id, state)  -- waiting, accepted, refused
 history  (account_id, match_id, seq, deleted)         -- what each account sees
 contacts (account_id, other_id, rule)                 -- ask, always, blocked
 codes    (code, account_id, player_id, expires_at)    -- player_id: a claim
 ```
 
+The tables as built, without those of step 5, are in
+`apps/api/migrations/0003_accounts.sql`. `body` is base64 text, a third bigger,
+because D1 hands bytes over as a list of numbers, too slow for the 10 ms below.
+
+- **What to send is found by comparing** the matches with what the server is
+  known to have. **A deletion is sent only when the player asked for it**, so a
+  browser that lost its storage cannot empty the account.
+- **An online match is stored once per player**, under its id and seat.
 - **The server never opens `body`.** That keeps it inside the 10 ms of CPU a
   free request gets, and a new game mode needs no server change. The app
   validates what it receives.
@@ -233,7 +242,8 @@ To check with someone qualified before launch; this is not legal advice.
 - **Deleting an account:** at once. Matches others also have stay with them,
   under "Deleted player"; the rest is erased. D1's own backups keep erased data
   for 7 more days (30 on the paid plan), and the page must say that.
-- **Export:** one button, JSON. It should work without an account too.
+- **Export:** the backup file on the past matches screen, with or without an
+  account.
 - **Age:** 14 is the age of digital consent in Italy; other EU countries go up
   to 16.
 - **Place:** D1 in the EU. Cloudflare and Google are named on the page.
@@ -269,6 +279,7 @@ To check with someone qualified before launch; this is not legal advice.
 2. The move to `treblewise.pages.dev`, with "move my data".
 3. Remote matches by invite link, if #61 says yes. No account needed.
 4. Sign-in, account deletion, sync of your own devices.
+   **Done**: `apps/api/src/accounts.ts`, `apps/web/src/account/`.
 5. Claims, friends and shared matches.
 
 ## Still to check
