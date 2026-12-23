@@ -11,6 +11,7 @@ export * from './game/shanghai.js';
 export * from './game/killer.js';
 export * from './game/training.js';
 export * from './game/modes.js';
+export * from './game/check.js';
 export * from './stats/match.js';
 export * from './stats/career.js';
 export * from './stats/positional.js';

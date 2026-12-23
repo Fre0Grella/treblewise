@@ -13,12 +13,14 @@ import { useRoute, useRouter } from 'vue-router';
 import HeadToHead, { type HeadToHeadRow } from '../components/HeadToHead.vue';
 import ScreenShell from '../components/ui/ScreenShell.vue';
 import Segmented from '../components/ui/Segmented.vue';
+import { download } from '../lib/download.js';
 import { gameName, modeRows } from '../game/modeView.js';
 import { lineupLabel } from '../game/sides.js';
 import { fill, useStrings } from '../i18n/index.js';
 import { PATHS } from '../router/paths.js';
+import { loadBackup, makeBackup } from '../storage/backup.js';
 import type { StoredMatch } from '../storage/db.js';
-import { useMatchesStore } from '../store/stores.js';
+import { rereadStores, useMatchesStore } from '../store/stores.js';
 
 type Filter = 'all' | 'live' | 'finished';
 
@@ -145,6 +147,36 @@ function resume(matchId: string) {
 
 const backToList = () => void router.push(PATHS.history);
 
+const picker = ref<HTMLInputElement | null>(null);
+/** What came of loading a backup, said under the buttons. */
+const loaded = ref('');
+
+async function saveBackup() {
+  const backup = await makeBackup();
+  download(new Blob([JSON.stringify(backup)], { type: 'application/json' }), `treblewise-backup-${backup.savedAt.slice(0, 10)}.json`);
+}
+
+async function openBackup() {
+  const file = picker.value?.files?.[0];
+  if (!file) return;
+  try {
+    const result = await loadBackup(await file.text());
+    await rereadStores();
+    loaded.value = result
+      ? [
+          fill(t.history.loaded, { matches: result.matches, players: result.players }),
+          result.known ? fill(t.history.known, { n: result.known }) : '',
+          result.broken ? fill(t.history.broken, { n: result.broken }) : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : t.history.notBackup;
+  } catch {
+    loaded.value = t.history.loadFailed;
+  }
+  picker.value!.value = '';
+}
+
 async function remove(matchId: string) {
   confirming.value = null;
   await matches.remove(matchId);
@@ -182,6 +214,16 @@ async function remove(matchId: string) {
           </RouterLink>
         </div>
         <button v-if="filtered.length > shown" type="button" class="btn-quiet" @click="shown += PAGE">{{ t.history.older }}</button>
+        <div class="history-backup">
+          <h2 class="history-subtitle">{{ t.history.backup }}</h2>
+          <p class="hint">{{ t.history.backupHint }}</p>
+          <div class="history-backup-actions">
+            <button v-if="matches.history.length" type="button" class="btn-sm" @click="saveBackup">{{ t.history.save }}</button>
+            <button type="button" class="btn-sm" @click="picker?.click()">{{ t.history.load }}</button>
+            <input ref="picker" type="file" accept="application/json,.json" hidden :aria-label="t.history.load" @change="openBackup" />
+          </div>
+          <p class="hint" role="status">{{ loaded }}</p>
+        </div>
       </section>
 
       <!-- The match -->

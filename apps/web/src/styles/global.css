@@ -2302,6 +2302,19 @@ input:focus-visible {
   color: var(--text-faint);
 }
 
+.history-backup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.history-backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
 .history-row {
   display: flex;
   align-items: center;

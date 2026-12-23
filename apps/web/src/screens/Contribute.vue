@@ -19,6 +19,7 @@ import {
 } from '../contribute/contribution.js';
 import { mountTurnstile, type Widget } from '../contribute/turnstile.js';
 import { fill, useStrings } from '../i18n/index.js';
+import { download } from '../lib/download.js';
 import { deleteFrame, exportFrames, listFrames, type CapturedFrame } from '../storage/frames.js';
 import { useSettingsStore } from '../store/stores.js';
 import { cropFrameStyle } from '../vision/crop.js';
@@ -104,12 +105,7 @@ async function send() {
 
 async function saveZip() {
   const blob = await exportFrames(frames.value ?? []);
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = `treblewise-captures-${new Date().toISOString().slice(0, 10)}.zip`;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  download(blob, `treblewise-captures-${new Date().toISOString().slice(0, 10)}.zip`);
 }
 </script>
 

@@ -178,8 +178,6 @@ codes    (code, account_id, player_id, expires_at)    -- player_id: a claim
 - A match received from someone else has the reader's own player id put in their
   place, so statistics keep working as they do now.
 - `storage/db.ts`: a "to send" mark, deletion markers, `updatedAt` on players.
-- `navigator.storage.persist()` is never called. It asks the browser not to
-  delete the data. Also worth doing now.
 
 ## Cost
 
@@ -266,7 +264,8 @@ To check with someone qualified before launch; this is not legal advice.
 
 ## Order of work
 
-1. Load the whole history (done), ask for persistent storage, export to a file.
+1. Load the whole history, ask for persistent storage, export to a file. Done:
+   `storage/backup.ts`, with the buttons on the past matches screen.
 2. The move to `treblewise.pages.dev`, with "move my data".
 3. Remote matches by invite link, if #61 says yes. No account needed.
 4. Sign-in, account deletion, sync of your own devices.

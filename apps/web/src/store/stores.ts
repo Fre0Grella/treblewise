@@ -12,7 +12,7 @@ import { defineStore } from 'pinia';
 
 import { hookUpCaller } from '../caller/hookup.js';
 import type { PairingConnection } from '../pairing/session.js';
-import { DEFAULT_SETTINGS, listProfiles, loadSettings, type Settings } from '../storage/db.js';
+import { DEFAULT_SETTINGS, keepData, listProfiles, loadSettings, type Settings } from '../storage/db.js';
 import { createLobbySession, recallLobbySession, type LobbySessionState, type PlayMode } from './lobbySession.js';
 import { createMatches, loadMatches, type MatchesState, type ThrowOptions } from './matches.js';
 import { createPlayers, type PlayersState } from './players.js';
@@ -72,6 +72,7 @@ export const useMatchesStore = defineStore('matches', () => {
   return {
     ...state,
     start(config: GameConfig) {
+      void keepData();
       usePlayersStore().played(config.players);
       matches.start(config);
     },
@@ -119,6 +120,13 @@ export const useLobbyStore = defineStore('lobby', () => {
     leave: lobby.leave,
   };
 });
+
+/** Reads the settings, players and past matches again, after a backup was loaded. The match in play stays. */
+export async function rereadStores(): Promise<void> {
+  const [settings, profiles] = await Promise.all([loadSettings(), listProfiles(), useMatchesStore().refreshHistory()]);
+  useSettingsStore().settings = settings;
+  usePlayersStore().profiles = profiles;
+}
 
 /**
  * Fills the stores from storage, once, before the first screen shows. A match

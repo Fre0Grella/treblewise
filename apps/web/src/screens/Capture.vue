@@ -53,6 +53,7 @@ import { useCamera, withoutMoved } from '../composables/useCamera.js';
 import { useExposure } from '../composables/useExposure.js';
 import { useMarkingSession } from '../composables/useMarkingSession.js';
 import { fill, useStrings } from '../i18n/index.js';
+import { download } from '../lib/download.js';
 import { backTarget } from '../router/back.js';
 import { PATHS } from '../router/paths.js';
 import { storageEstimate } from '../storage/db.js';
@@ -65,15 +66,6 @@ import { referenceOf, THUMB_VERSION } from '../vision/imageStats.js';
 
 /** The lab itself, or finding the board over it. */
 type Mode = 'lab' | 'calibrate';
-
-function download(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = name;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
 
 /** Four sensible starting positions, spread over the middle of the frame. */
 function defaultHandles(width: number, height: number): Point[] {

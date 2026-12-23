@@ -497,7 +497,7 @@ export const en = {
       {
         title: 'Exporting',
         body: [
-          'The camera setup can export your photographs as a zip file. It is saved on your device, and where it goes from there is up to you.',
+          'Past matches can save your matches, players and settings to a file, and the camera setup your photographs to a zip. They are saved on your device, and where they go from there is up to you.',
         ],
       },
       {
@@ -1390,6 +1390,15 @@ export const en = {
     match: 'Match',
     deleteConfirm: 'Delete for good',
     keep: 'Keep it',
+    backup: 'Backup',
+    backupHint: 'Your matches live only in this browser. Save them to a file now and then: matches, players and settings, not photos.',
+    save: 'Save to a file',
+    load: 'Load a file',
+    loaded: '{matches} matches and {players} players added.',
+    known: '{n} matches were already here.',
+    broken: '{n} matches in the file could not be read, and were left out.',
+    notBackup: 'This is not a treblewise backup. Nothing changed.',
+    loadFailed: 'The file could not be saved on this device. Nothing was removed: try again.',
   },
   /** Two players side by side, as at the end of a leg and in a past match. */
   headToHead: {

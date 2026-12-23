@@ -294,6 +294,53 @@ export async function deleteProfile(id: string): Promise<void> {
   await database.delete('profiles', id);
 }
 
+/**
+ * Adds matches and players from elsewhere, all of them or none. A match the
+ * device has as new or newer stays, and so does a player it knows.
+ */
+export async function mergeIn(matches: readonly StoredMatch[], profiles: readonly Profile[]): Promise<{ matches: number; players: number }> {
+  const added = { matches: 0, players: 0 };
+  const database = await db();
+  if (!database) {
+    for (const match of matches) {
+      if ((memory.matches.get(match.id)?.updatedAt ?? -1) >= match.updatedAt) continue;
+      memory.matches.set(match.id, stored(match));
+      added.matches++;
+    }
+    for (const profile of profiles) {
+      if (memory.profiles.has(profile.id)) continue;
+      memory.profiles.set(profile.id, stored(profile));
+      added.players++;
+    }
+    return added;
+  }
+  const tx = database.transaction(['matches', 'profiles'], 'readwrite');
+  for (const match of matches) {
+    if (((await tx.objectStore('matches').get(match.id))?.updatedAt ?? -1) >= match.updatedAt) continue;
+    await tx.objectStore('matches').put(match);
+    added.matches++;
+  }
+  for (const profile of profiles) {
+    if (await tx.objectStore('profiles').get(profile.id)) continue;
+    await tx.objectStore('profiles').put(profile);
+    added.players++;
+  }
+  await tx.done;
+  return added;
+}
+
+/**
+ * Asks the browser not to clear this site's data when it runs short of room,
+ * or when it has not been visited for a while.
+ */
+export async function keepData(): Promise<void> {
+  try {
+    if (!(await navigator.storage.persisted())) await navigator.storage.persist();
+  } catch {
+    // An old browser: nothing to ask.
+  }
+}
+
 /** How much room the browser is giving us, for the capture lab's warning. */
 export async function storageEstimate(): Promise<{ usage: number; quota: number } | null> {
   if (!navigator.storage?.estimate) return null;
