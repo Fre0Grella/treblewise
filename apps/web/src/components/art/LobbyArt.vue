@@ -58,14 +58,19 @@ const LANDED = [
     </g>
   </svg>
 
-  <!-- Two boards, far apart, and a line between them. -->
+  <!-- The world as a board, with a dart in its bull. One round thing only: two side by side look like eyes. -->
   <svg v-else-if="kind === 'online'" class="lobby-art-svg" viewBox="0 0 400 300">
-    <g v-for="x in [95, 305]" :key="x">
-      <circle v-bind="LINE" :cx="x" :cy="130" :r="70" />
-      <circle v-bind="LINE" :cx="x" :cy="130" :r="42" :opacity="0.45" />
-      <circle v-bind="LINE" :cx="x" :cy="130" :r="9" stroke="var(--accent)" />
+    <circle v-bind="LINE" :cx="180" :cy="160" :r="115" />
+    <g :opacity="0.45">
+      <ellipse v-bind="LINE" :cx="180" :cy="160" :rx="52" :ry="115" />
+      <path v-bind="LINE" d="M65 160 H295 M82 100 H278 M82 220 H278" />
     </g>
-    <path v-bind="LINE" class="lobby-art-pulse" d="M95 225 C 140 275, 260 275, 305 225" stroke="var(--checkout)" />
+    <circle v-bind="LINE" class="lobby-art-pulse" :cx="180" :cy="160" :r="24" stroke="var(--checkout)" />
+    <circle :cx="180" :cy="160" :r="9" fill="var(--accent)" />
+    <g transform="translate(180 160) rotate(-38)">
+      <path v-bind="LINE" d="M0 0 H150 M150 0 L172 -20 H204 L188 0 L204 20 H172 Z M150 0 H188" />
+      <path v-bind="LINE" d="M62 0 H112" :stroke-width="10" />
+    </g>
   </svg>
 
   <div v-else-if="kind === 'newGame'" class="lobby-art-board">
