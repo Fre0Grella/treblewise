@@ -5,14 +5,15 @@
 -->
 <script setup lang="ts">
 import { readRoomCode, showRoomCode } from '@treblewise/core';
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
+import OnlineVideo from '../components/online/OnlineVideo.vue';
 import ScreenShell from '../components/ui/ScreenShell.vue';
 import { gameName } from '../game/modeView.js';
 import { fill, useStrings } from '../i18n/index.js';
 import { PATHS } from '../router/paths.js';
-import { useLobbyStore, useMatchesStore, useOnlineStore, usePlayersStore } from '../store/stores.js';
+import { useLobbyStore, useMatchesStore, useOnlineStore, usePlayersStore, useVideoStore } from '../store/stores.js';
 
 const t = useStrings();
 const router = useRouter();
@@ -21,6 +22,7 @@ const online = useOnlineStore();
 const players = usePlayersStore();
 const matches = useMatchesStore();
 const lobby = useLobbyStore();
+const video = useVideoStore();
 
 /** Only the new address has the rooms, and a phone alone cannot show the board and the player. */
 const oldAddress = location.hostname === 'fre0grella.github.io';
@@ -85,6 +87,9 @@ watch(
   () => online.match?.id,
   (id) => id && unfinished.value && openMatch(),
 );
+
+// A camera turned on only to look goes off with the screen.
+onUnmounted(() => online.room || video.end());
 </script>
 
 <template>
@@ -183,6 +188,12 @@ watch(
         <button type="button" class="btn-danger-solid" @click="leave">{{ t.online.leave }}</button>
       </div>
       <button v-else type="button" class="btn-quiet btn-sm" @click="unfinished ? (confirmLeave = true) : leave()">{{ inside ? t.online.leave : t.online.cancel }}</button>
+    </section>
+
+    <section v-if="!oldAddress && (online.room || !onPhone) && online.refused !== 'elsewhere'" class="panel">
+      <h2>{{ t.online.video.title }}</h2>
+      <p class="hint">{{ t.online.video.hint }}</p>
+      <OnlineVideo />
     </section>
   </ScreenShell>
 </template>

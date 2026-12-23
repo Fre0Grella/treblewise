@@ -26,6 +26,7 @@ import ModePlayerCard from '../components/ModePlayerCard.vue';
 import ResultCard from '../components/ResultCard.vue';
 import VisitSheet, { type SheetVisit } from '../components/VisitSheet.vue';
 import OnlineBar from '../components/online/OnlineBar.vue';
+import OnlineVideo from '../components/online/OnlineVideo.vue';
 import Icon from '../components/ui/Icon.vue';
 import Switch from '../components/ui/Switch.vue';
 import { useGameVisit } from '../composables/useGameVisit.js';
@@ -353,8 +354,9 @@ const toLobby = () => go(lobby.session ? PATHS.lobby : PATHS.start);
           :members="cricket.members"
         />
         <template v-else>
-          <ModePlayerCard v-for="card in cards" :key="card.id" :card="card" :legs-to-win="legs" :compact="many" />
+          <ModePlayerCard v-for="card in cards" :key="card.id" :card="card" :legs-to-win="legs" :compact="many || online.online.value" />
         </template>
+        <OnlineVideo v-if="online.online.value" />
       </section>
 
       <section class="game-visit" :aria-label="t.game.visit">

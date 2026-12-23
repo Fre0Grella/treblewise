@@ -2,13 +2,14 @@
 
 The Worker behind `treblewise.pages.dev/api`. Today: rooms for online matches
 (`docs/design/remote-matches.md`). A room is a Durable Object that lets two
-players in and passes their messages on; it stores no darts. D1 only counts
-the rooms opened each day, so the Worker stays in the free tier.
+players in and passes their messages on; it stores no darts. D1 counts the
+rooms opened and the video relayed, so the Worker stays in the free tier.
 
 | File | Does |
 | --- | --- |
 | `src/index.ts` | Routes, limits, room codes |
 | `src/room.ts` | One room |
+| `src/relay.ts` | The video relay, and the limit that keeps it free |
 | `packages/core/src/online.ts` | The messages, shared with the app |
 
 ## Running it locally

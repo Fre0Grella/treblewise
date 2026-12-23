@@ -136,10 +136,10 @@ The messages are typed in `packages/core/src/online.ts`:
 | `admit` | The host | Lets in whoever is asking, or not |
 | `over`, `leave` | Either | The match is over; done with the room, for both |
 | `seat`, `seats`, `refused` | The room | You are in; who is here; why not |
-| `pass` → `passed` | Either, to both | `events`, `undo`, `askCorrection`, `have`, `match`. Never stored |
+| `pass` → `passed` | Either, to both | `events`, `undo`, `askCorrection`, `have`, `match`, `signal` (starts the video). Never stored |
+| `relay` | Either, answered to both | The direct path failed: access for an hour, or none |
 
-Still to come with the video: `relay` (the direct path failed) and `signal`
-(starts the video). The bull-off on both boards is not built: online, who
+The bull-off on both boards is not built: online, who
 starts is chosen or left to the wheel.
 
 - **The room sets the order.** A computer applies its own dart when the room
@@ -190,9 +190,13 @@ Cloudflare documents no spending limit for the relay, so we keep our own:
    path has failed.
 2. Access lasts one hour. **Each hour is counted as 1.7 GB before it is given**,
    and nothing is given past **900 GB a month**.
-3. A check every hour reads the real usage from Cloudflare. If it is higher than
-   our count, it replaces it; past 900 GB, access is revoked.
-4. Past the cap, those matches go on without video, and the app says why.
+3. A check every minute reads the real usage from Cloudflare. If it is higher
+   than our count, it replaces it; past the limit, access is revoked. So is the
+   access of anyone who uses twice what an hour of video needs.
+4. No check for 30 minutes means no new access.
+5. The 900 GB count over any 31 days, whatever day the bill starts, and at most
+   60 relayed hours go in one day.
+6. Past the cap, those matches go on without video, and the app says why.
 
 **Later, if relayed hours run short:** the player who is waiting sends a smaller
 picture (360p, 300 kbps), which saves about a third. In a test with fake cameras
@@ -215,7 +219,7 @@ To check with someone qualified before launch; this is not legal advice.
 - The room keeps the two names until it erases itself. Darts pass through it and
   are kept only on the two computers. Rooms are in the EU.
 - Only someone you let in sees you. The camera starts only when you press the
-  button, and stops when you leave.
+  button, and stops when you leave. The board is shown while a phone is paired.
 
 ## Alternatives rejected
 
@@ -250,8 +254,9 @@ After the move to `treblewise.pages.dev`:
 
 1. The room, code and link: a full match with scores only. **Done**:
    `apps/api`, `apps/web/src/online/`.
-2. The player's video, with the relay and its guard.
-3. The board stream, microphone, and coming back after a drop.
+2. The player's video, with the relay and its guard. **Done**:
+   `apps/web/src/online/video.ts`, `apps/api/src/relay.ts`.
+3. The board stream, microphone, and coming back after a drop. **Done**.
 4. With accounts: invite by name, who is online, back in from any computer.
 
 ## Still to check

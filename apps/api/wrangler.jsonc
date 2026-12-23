@@ -12,6 +12,11 @@
   ],
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // The relay's real usage, read back (src/relay.ts). Every minute: abuse at
+  // full speed must not get from our 900 GB to the billed 1,000 in between.
+  "triggers": { "crons": ["* * * * *"] },
+  // Secrets, set with `wrangler secret put`: TURN_KEY_ID, TURN_KEY_API_TOKEN,
+  // CF_ANALYTICS_TOKEN, ACCOUNT_ID.
   // Calls a minute per IP: opening a room, or a socket coming back again and again.
   "ratelimits": [{ "name": "CALLS", "namespace_id": "3302", "simple": { "limit": 30, "period": 60 } }],
 }

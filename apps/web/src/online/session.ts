@@ -65,6 +65,13 @@ export interface OnlineDeps {
   load(id: string): Promise<StoredMatch | undefined>;
   /** Whether this device has a match of that id already: the friend's computer must not overwrite it. */
   known(id: string): boolean;
+  /** The video's part (online/video.ts): both are here, what the friend's side says, the relay, the end. */
+  video: {
+    meet(seat: Seat): void;
+    hear(signal: unknown): void;
+    onRelay(access: Extract<FromRoom, { type: 'relay' }>['access']): unknown;
+    end(): void;
+  };
   /** This copy changed: by one event, or as a whole. */
   onChange(match: OnlineMatch): void;
 }
@@ -185,6 +192,9 @@ export function createOnline(state: Slice<OnlineState>, deps: OnlineDeps) {
         if (changed) apply(changed);
         return;
       }
+      case 'signal':
+        if (!mine) deps.video.hear(message.signal);
+        return;
       case 'askCorrection':
         if (!mine && match?.events.some((event) => event.type === 'dart.thrown' && event.id === message.dartId)) state.set({ asked: message.dartId });
         return;
@@ -193,6 +203,7 @@ export function createOnline(state: Slice<OnlineState>, deps: OnlineDeps) {
 
   /** The match stays, ended where it stands; one with no darts goes nowhere. */
   function letGo(refused: OnlineState['refused']) {
+    deps.video.end();
     link?.close();
     link = null;
     round = null;
@@ -223,12 +234,18 @@ export function createOnline(state: Slice<OnlineState>, deps: OnlineDeps) {
         const friend = room.seat ? message[room.seat === 'host' ? 'guest' : 'host'] : message.host;
         round = message.sync ? { sync: message.sync } : null;
         state.set({ friend, asking: message.asking, ready: false });
-        if (message.sync) pass({ type: 'have', sync: message.sync, n: match?.online.n ?? 0 });
+        if (!message.sync || !room.seat) return;
+        pass({ type: 'have', sync: message.sync, n: match?.online.n ?? 0 });
+        deps.video.meet(room.seat);
         return;
       }
+      case 'relay':
+        void deps.video.onRelay(message.access);
+        return;
       case 'refused':
         if (message.reason === 'elsewhere') {
           // Still ours, in another tab. `use` takes it back.
+          deps.video.end();
           link?.close();
           link = null;
           round = null;
@@ -289,6 +306,8 @@ export function createOnline(state: Slice<OnlineState>, deps: OnlineDeps) {
     /** Takes the seat back from another tab. */
     use: connect,
 
+    signal: (signal: unknown) => pass({ type: 'signal', signal }),
+    askRelay: () => link?.send({ type: 'relay' }),
     admit: (yes: boolean) => link?.send({ type: 'admit', yes }),
 
     /** Leaves for good, for both: the match ends where it stands. */

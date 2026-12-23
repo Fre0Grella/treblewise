@@ -4,11 +4,49 @@ import { DatabaseSync } from 'node:sqlite';
 import type { FromRoom, ToRoom } from '@treblewise/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ROOMS_PER_DAY } from '../src/budget.js';
+import { ROOMS_PER_DAY, type Db, type Statement } from '../src/budget.js';
 import worker, { type Env } from '../src/index.js';
+import { checkRelay, giveRelay, RELAY, type RelayEnv } from '../src/relay.js';
 import { LASTS, Room, SILENT_MS, type RoomSocket, type RoomState } from '../src/room.js';
 
-const migration = readFileSync(new URL('../migrations/0001_spent.sql', import.meta.url), 'utf8');
+const migrations = ['0001_spent', '0002_relays'].map((name) => readFileSync(new URL(`../migrations/${name}.sql`, import.meta.url), 'utf8'));
+
+/** D1 on Node's own SQLite, so the real SQL runs. */
+function database(): Db {
+  const sqlite = new DatabaseSync(':memory:');
+  migrations.forEach((sql) => sqlite.exec(sql));
+  return {
+    prepare(sql) {
+      let values: unknown[] = [];
+      const statement: Statement = {
+        bind: (...bound) => ((values = bound), statement),
+        first: async <T>() => (sqlite.prepare(sql).get(...(values as never[])) as T) ?? null,
+        all: async <T>() => ({ results: sqlite.prepare(sql).all(...(values as never[])) as T[] }),
+      };
+      return statement;
+    },
+  };
+}
+
+/** Cloudflare's side: gives numbered access, reports the usage it is told, and records what is taken back. */
+function cloudflare() {
+  const it = { given: 0, revoked: [] as string[], days: {} as Record<string, number>, users: {} as Record<string, number>, analytics: true };
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.endsWith('/generate-ice-servers')) {
+      it.given += 1;
+      return Response.json({ iceServers: [{ urls: ['stun:x'] }, { urls: ['turn:x'], username: `user${it.given}`, credential: 'c' }] }, { status: 201 });
+    }
+    if (url.endsWith('/revoke')) {
+      it.revoked.push(url.split('/').at(-2)!);
+      return new Response(null, { status: 204 });
+    }
+    if (!it.analytics) return Response.json({ data: null, errors: [{ message: 'down' }] });
+    const groups = (of: Record<string, number>, name: string) => Object.entries(of).map(([key, egressBytes]) => ({ dimensions: { [name]: key }, sum: { egressBytes } }));
+    return Response.json({ data: { viewer: { accounts: [{ days: groups(it.days, 'date'), users: groups(it.users, 'username') }] } }, errors: null });
+  });
+  return it;
+}
+const relayEnv = (DB = database()): RelayEnv => ({ DB, TURN_KEY_ID: 'k', TURN_KEY_API_TOKEN: 't', CF_ANALYTICS_TOKEN: 'a', ACCOUNT_ID: 'i' });
 
 class FakeSocket implements RoomSocket {
   readyState = 1;
@@ -51,7 +89,8 @@ afterEach(() => {
 describe('a room', () => {
   let state: FakeState;
   /** A new object each time, as after a sleep: nothing may depend on a field. */
-  const room = () => new Room(state);
+  let env: RelayEnv;
+  const room = () => new Room(state, env);
   const say = (socket: FakeSocket, message: ToRoom) => room().webSocketMessage(socket, JSON.stringify(message));
   async function enter(name: string, token?: string) {
     const socket = new FakeSocket();
@@ -71,7 +110,10 @@ describe('a room', () => {
     return { host, guest, token, guestToken: guest.last('seat')!.token };
   }
 
-  beforeEach(() => (state = new FakeState()));
+  beforeEach(() => {
+    state = new FakeState();
+    env = relayEnv();
+  });
 
   it('lets in only whom the host says, and nobody after that', async () => {
     const token = (await room().open())!;
@@ -120,6 +162,26 @@ describe('a room', () => {
     expect(back.last('seat')!.seat).toBe('guest');
     expect(host.last('seats')!.sync).toBeTruthy();
     expect(host.last('seats')!.sync).not.toBe(first);
+  });
+
+  it('gives the relay to both, once an hour, and only while both are here', async () => {
+    const cf = cloudflare();
+    await checkRelay(env);
+    const { host, guest } = await two();
+    await say(guest, { type: 'relay' });
+    await say(host, { type: 'relay' });
+    expect(cf.given).toBe(1);
+    expect(guest.last('relay')!.access!.iceServers[1]!.username).toBe('user1');
+    expect(host.last('relay')).toEqual(guest.last('relay'));
+    vi.advanceTimersByTime(55 * 60_000);
+    host.pinged = guest.pinged = new Date();
+    await checkRelay(env);
+    await say(host, { type: 'relay' });
+    expect(cf.given).toBe(2);
+    await drop(guest);
+    vi.advanceTimersByTime(3_600_000);
+    await say(host, { type: 'relay' });
+    expect(cf.given).toBe(2);
   });
 
   it('gives the seat to the newest tab', async () => {
@@ -182,6 +244,67 @@ describe('a room', () => {
   });
 });
 
+describe('the relay', () => {
+  const HOUR = 3_600_000;
+  const now = Date.parse('2027-01-20T12:00:00Z');
+
+  it('gives an hour at a time, until the day’s hours are gone, then until the 31 days’ are', async () => {
+    const env = relayEnv();
+    const cf = cloudflare();
+    let hours = 0;
+    for (let day = 0; day < 31; day += 1) {
+      const at = now + day * 24 * HOUR;
+      await checkRelay(env, at);
+      let today = 0;
+      while (await giveRelay(env, at)) today += 1;
+      expect(today).toBeLessThanOrEqual(60);
+      hours += today;
+    }
+    expect(hours).toBe(Math.floor(RELAY.per31Days / RELAY.hourBytes));
+    expect(cf.given).toBe(hours);
+    // The first day has left the window.
+    await checkRelay(env, now + 31 * 24 * HOUR);
+    expect(await giveRelay(env, now + 31 * 24 * HOUR)).toMatchObject({ until: now + 31 * 24 * HOUR + HOUR });
+  });
+
+  it('gives nothing when the real usage is not known', async () => {
+    const env = relayEnv();
+    const cf = cloudflare();
+    expect(await giveRelay(env, now)).toBeNull();
+    await checkRelay(env, now);
+    cf.analytics = false;
+    await expect(checkRelay(env, now + HOUR)).rejects.toThrow(/unknown/);
+    expect(await giveRelay(env, now + HOUR)).toBeNull();
+    expect(cf.given).toBe(0);
+  });
+
+  it('believes the real usage when it is higher than our count', async () => {
+    const env = relayEnv();
+    const cf = cloudflare();
+    cf.days = { '2027-01-19': RELAY.per31Days - RELAY.hourBytes };
+    await checkRelay(env, now);
+    expect(await giveRelay(env, now)).not.toBeNull();
+    expect(await giveRelay(env, now)).toBeNull();
+  });
+
+  it('takes back the access of whoever uses it for more than video, and everyone’s past the cap', async () => {
+    const env = relayEnv();
+    const cf = cloudflare();
+    await checkRelay(env, now);
+    await giveRelay(env, now);
+    await giveRelay(env, now);
+    cf.users = { user1: 1e9, user2: RELAY.perAccess + 1 };
+    await checkRelay(env, now);
+    expect(cf.revoked).toEqual(['user2']);
+    cf.days = { '2027-01-20': RELAY.per31Days };
+    await checkRelay(env, now);
+    expect(cf.revoked).toEqual(['user2', 'user1']);
+    await giveRelay(env, now);
+    await checkRelay(env, now + 2 * HOUR); // nothing left that is still valid
+    expect(cf.revoked).toHaveLength(2);
+  });
+});
+
 describe('the API', () => {
   let env: Env;
   let allowed: boolean;
@@ -189,14 +312,12 @@ describe('the API', () => {
 
   beforeEach(() => {
     allowed = true;
-    const sqlite = new DatabaseSync(':memory:');
-    sqlite.exec(migration);
     const rooms = new Map<string, Room>();
     const namespace: Env['ROOMS'] = {
       jurisdiction: () => namespace,
       idFromName: (name) => name,
       get: (id) => {
-        const room = rooms.get(id as string) ?? new Room(new FakeState());
+        const room = rooms.get(id as string) ?? new Room(new FakeState(), env);
         rooms.set(id as string, room);
         return room;
       },
@@ -204,16 +325,7 @@ describe('the API', () => {
     env = {
       ROOMS: namespace,
       CALLS: { limit: async () => ({ success: allowed }) },
-      DB: {
-        prepare(sql) {
-          let values: unknown[] = [];
-          const statement = {
-            bind: (...bound: unknown[]) => ((values = bound), statement),
-            first: async <T>() => (sqlite.prepare(sql).get(...(values as never[])) as T) ?? null,
-          };
-          return statement;
-        },
-      },
+      ...relayEnv(),
     };
   });
 

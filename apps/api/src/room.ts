@@ -10,11 +10,15 @@
 
 import { MAX_ROOM_MESSAGE, type FromRoom, type Refusal, type Seat, type ToRoom } from '@treblewise/core';
 
+import { giveRelay, type RelayAccess, type RelayEnv } from './relay.js';
+
 const HOUR = 3_600_000;
 /** How long an empty room lasts: nobody let in yet, a match to go on with, a match over. */
 export const LASTS = { unused: 24 * HOUR, paused: 7 * 24 * HOUR, over: HOUR } as const;
 /** The app pings every 10 s: this long without one, a player is away, whatever their connection says. */
 export const SILENT_MS = 40_000;
+/** Access with less than this left is given anew: the app asks five minutes before the end. */
+const RENEW_MS = 6 * 60_000;
 /** More than the two players, someone asking and a few reloads never need. */
 const MAX_SOCKETS = 8;
 /** Messages a socket may send in ten seconds: far more than darts, so it stops only a runaway. */
@@ -49,6 +53,8 @@ interface Stored {
   host: { token: string; name: string };
   guest: { token: string; name: string } | null;
   over: boolean;
+  /** The relay access given to this pair, while it lasts. */
+  relay?: RelayAccess;
 }
 /** Who a socket is: a player, or someone asking to come in. Nothing until it has said hello. */
 type Who = { seat: Seat; since: number } | { asking: string; since: number };
@@ -61,7 +67,13 @@ export class Room {
   /** Messages per socket in the current ten seconds. Lost when the room sleeps, which is a pause anyway. */
   private bursts = new WeakMap<RoomSocket, { until: number; count: number }>();
 
-  constructor(private readonly ctx: RoomState) {
+  /** Both players ask at once when their path fails: one access does. */
+  private giving: Promise<RelayAccess | null> | null = null;
+
+  constructor(
+    private readonly ctx: RoomState,
+    private readonly env: RelayEnv,
+  ) {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
@@ -123,6 +135,9 @@ export class Room {
         if (silent.length) this.tellSeats(room, silent);
         return;
       }
+      case 'relay':
+        if (seat && this.bothHere()) await this.relay();
+        return;
       case 'over':
         if (seat && room.over !== (message.over === true)) await this.ctx.storage.put('room', { ...room, over: message.over === true });
         return;
@@ -186,6 +201,26 @@ export class Room {
     asking.socket.serializeAttachment({ seat: 'guest', since: Date.now() } satisfies Who);
     this.say(asking.socket, { type: 'seat', seat: 'guest', token: now.guest!.token });
     this.tellSeats(now);
+  }
+
+  /** Hands both players the relay: what they have if it still lasts a while, another hour otherwise. */
+  private async relay(): Promise<void> {
+    if (this.giving) return;
+    const room = (await this.stored())!;
+    let access = room.relay && room.relay.until - Date.now() > RENEW_MS ? room.relay : null;
+    if (!access) {
+      this.giving = giveRelay(this.env);
+      access = await this.giving;
+      this.giving = null;
+      const now = await this.stored(); // a message may have changed it meanwhile
+      if (now && access) await this.ctx.storage.put('room', { ...now, relay: access } satisfies Stored);
+    }
+    for (const player of this.players()) this.say(player, { type: 'relay', access });
+  }
+
+  private bothHere(): boolean {
+    const here = this.players().map((player) => this.seatOf(player));
+    return here.includes('host') && here.includes('guest');
   }
 
   /** Tells everyone who is here. With both players here, a new round of comparing their copies starts. */

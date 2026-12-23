@@ -2018,6 +2018,66 @@ input:focus-visible {
   color: var(--text);
 }
 
+.online-video-views {
+  max-width: 540px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.online-video-view {
+  position: relative;
+  padding: 0;
+  min-height: 0;
+  height: clamp(64px, 11vh, 130px);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-raised);
+}
+
+.online-video-large {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  height: clamp(140px, 22vh, 300px);
+}
+
+.online-video-view video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The whole board matters more than a full frame. */
+.online-video-board video {
+  object-fit: contain;
+}
+
+/* As in a mirror. */
+.online-video-me video {
+  transform: scaleX(-1);
+}
+
+.online-video-view > span {
+  position: absolute;
+  left: var(--space-2);
+  bottom: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  font-size: var(--text-sm);
+}
+
+.online-video-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+}
+
 .online-ways {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));

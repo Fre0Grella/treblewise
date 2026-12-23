@@ -29,6 +29,7 @@ import PlayerCard, { type VisitBar } from '../components/PlayerCard.vue';
 import ResultCard, { type ScoreBand } from '../components/ResultCard.vue';
 import VisitSheet, { type SheetVisit } from '../components/VisitSheet.vue';
 import OnlineBar from '../components/online/OnlineBar.vue';
+import OnlineVideo from '../components/online/OnlineVideo.vue';
 import Icon from '../components/ui/Icon.vue';
 import Switch from '../components/ui/Switch.vue';
 import { useGameVisit } from '../composables/useGameVisit.js';
@@ -534,9 +535,10 @@ const toLobby = () => go(lobby.session ? PATHS.lobby : PATHS.start);
           :average-note="card.averageNote"
           :usual="card.usual"
           :visits="card.visits"
-          :compact="many"
+          :compact="many || online.online.value"
           :show-bars="!crowded"
         />
+        <OnlineVideo v-if="online.online.value" />
       </section>
 
       <section class="game-visit" :aria-label="t.game.visit">

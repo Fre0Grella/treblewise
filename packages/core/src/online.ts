@@ -35,6 +35,8 @@ export type ToRoom =
   | { type: 'admit'; yes: boolean }
   /** The match is over, or on again: how long the room waits before it erases itself. */
   | { type: 'over'; over: boolean }
+  /** There is no direct path for the video, or the relay's hour is almost over. */
+  | { type: 'relay' }
   /** Done with this room, for both. */
   | { type: 'leave' }
   | { type: 'pass'; message: Passed };
@@ -67,6 +69,8 @@ export type FromRoom =
       sync: string | null;
     }
   | { type: 'refused'; reason: Refusal }
+  /** Access to the relay, as `RTCIceServer`s; null when the budget is spent. */
+  | { type: 'relay'; access: { iceServers: { urls: string | string[]; username?: string; credential?: string }[]; until: number } | null }
   | { type: 'passed'; from: Seat; message: Passed };
 
 /**
@@ -79,6 +83,8 @@ export type Passed =
   | { type: 'undo'; eventId: string }
   /** "Is this dart right?" Its owner decides. */
   | { type: 'askCorrection'; dartId: string }
+  /** Starts and follows the video (apps/web/src/online/video.ts). */
+  | { type: 'signal'; signal: unknown }
   /** My copy counts `n` changes. */
   | { type: 'have'; sync: string; n: number }
   /** A whole match: a new one, or the newer copy after a drop (then with its `sync`). */

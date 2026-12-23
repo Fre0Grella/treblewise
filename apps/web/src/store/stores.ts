@@ -9,13 +9,14 @@
 
 import type { GameConfig, Hit, Point } from '@treblewise/core';
 import { defineStore } from 'pinia';
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 
 import { hookUpCaller } from '../caller/hookup.js';
 import { playBust } from '../caller/sounds.js';
 import { withFriend } from '../online/copy.js';
 import { createOnline, OFF, openRoom, type OnlineState } from '../online/session.js';
 import { openRoomLink } from '../online/socket.js';
+import { createVideo, NO_VIDEO, type VideoState } from '../online/video.js';
 import type { PairingConnection } from '../pairing/session.js';
 import { DEFAULT_SETTINGS, getMatch, keepData, listProfiles, loadSettings, putMatch, type Settings, type StoredMatch } from '../storage/db.js';
 import { createLobbySession, recallLobbySession, type LobbySessionState, type PlayMode } from './lobbySession.js';
@@ -142,6 +143,12 @@ export const useOnlineStore = defineStore('online', () => {
     openRoom,
     save: putMatch,
     load: getMatch,
+    video: {
+      meet: (seat) => useVideoStore().meet(seat),
+      hear: (signal) => useVideoStore().hear(signal),
+      onRelay: (access) => useVideoStore().onRelay(access),
+      end: () => useVideoStore().end(),
+    },
     known: (id) => useMatchesStore().history.some((match) => match.id === id),
     onChange(match) {
       const matches = useMatchesStore();
@@ -156,6 +163,21 @@ export const useOnlineStore = defineStore('online', () => {
     return state.room.value && match && useMatchesStore().match?.id === match.id ? match : null;
   });
   return { ...state, playing, ...online };
+});
+
+export const useVideoStore = defineStore('video', () => {
+  const state = refsOf<VideoState>(NO_VIDEO);
+  const video = createVideo(refSlice(state), {
+    signal: (signal) => useOnlineStore().signal(signal),
+    askRelay: () => useOnlineStore().askRelay(),
+  });
+  // The board is the phone's video, as long as there is one and a friend to show it to.
+  watch(
+    () => (useOnlineStore().friend ? useLobbyStore().remoteStream : null),
+    (stream) => void video.setBoard(stream),
+    { immediate: true },
+  );
+  return { ...state, ...video };
 });
 
 export const useLobbyStore = defineStore('lobby', () => {

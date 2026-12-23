@@ -25,15 +25,14 @@ and correct, with manual entry good enough to be the whole product.
 1–8 players or teams at one board; a spoken caller; checkout routes; statistics;
 one device, or a phone as the camera of a laptop.
 
-**Not today:** bot opponents, accounts and cloud sync, matches against a remote
-opponent, native apps, soft-tip boards. [Accounts](design/accounts-and-sync.md)
-and [remote matches](design/remote-matches.md) are designed, not built.
+**Not today:** bot opponents, accounts and cloud sync, native apps, soft-tip
+boards. [Accounts](design/accounts-and-sync.md) are designed, not built.
 
 **Free, with no limits, and staying that way:** scoring, camera autoscoring,
-every game, statistics on your device, and online matches with a friend once
-they are built. Accounts and sync will be free too, with a storage limit per
-account. Nothing is for sale today. If something paid ever comes, it will be
-new, never something taken away.
+every game, statistics on your device, and online matches with a friend.
+Accounts and sync will be free too, with a storage limit per account. Nothing is
+for sale today. If something paid ever comes, it will be new, never something
+taken away.
 
 The one limit on online matches is video: when two networks cannot connect
 directly, it goes through a relay with a monthly cap. Past the cap, the match
@@ -262,6 +261,7 @@ System-level decisions. Newest last.
 | 2026-12-22 | Move to `treblewise.pages.dev`, a domain at release | Its own storage and a safe session cookie, for free | Staying on `github.io` |
 | 2026-12-22 | Online matches need paired mode, with video straight between the two computers | Seeing the friend throw is the point, and direct video is free ([design](design/remote-matches.md)) | Scores only, all video through a server, one phone at each board |
 | 2026-12-22 | Both computers hold an online match; the server passes darts on in order and stores none | Survives a drop, works without a direct path, almost nothing to store | The server holds the match, darts sent only over the direct path |
+| 2026-12-23 | The relay is counted before it is given, over any 31 days, and the real usage is read every minute | Cloudflare has no spending limit of its own ([design](design/remote-matches.md)) | A monthly count, no relay |
 | 2026-12-22 | The video relay has our own monthly cap, below the free 1,000 GB | Cloudflare documents no spending limit | No relay, a relay with no cap |
 | 2026-12-22 | The core stays free with no limits, and nothing is sold for now | Players should be able to rely on it, and the camera must meet its accuracy goal first | Limits on free play |
 

@@ -53,6 +53,7 @@ function world() {
       openRoom: async () => ({ code: 'K7M4QX', token: 'token-host' }),
       save: async (match) => saved.set(match.id, structuredClone(match)),
       load: async (id) => saved.get(id),
+      video: { meet: () => undefined, hear: () => undefined, onRelay: () => undefined, end: () => undefined },
       known: (id) => id === 'someone-elses-match',
       onChange: vi.fn(),
     };

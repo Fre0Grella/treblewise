@@ -9,7 +9,8 @@
 
 import { newRoomCode, readRoomCode } from '@treblewise/core';
 
-import { ROOMS_PER_DAY, spend, type Db } from './budget.js';
+import { ROOMS_PER_DAY, spend } from './budget.js';
+import { checkRelay, type RelayEnv } from './relay.js';
 
 export { Room } from './room.js';
 
@@ -19,8 +20,7 @@ interface RoomNamespace {
   idFromName(name: string): unknown;
   get(id: unknown): { fetch(request: Request): Promise<Response> };
 }
-export interface Env {
-  DB: Db;
+export interface Env extends RelayEnv {
   ROOMS: RoomNamespace;
   /** Set by `npm run dev` only: the local runtime has no jurisdictions. */
   LOCAL?: string;
@@ -34,6 +34,9 @@ const roomOf = (env: Env, code: string) => {
 };
 
 export default {
+  /** Every minute (wrangler.jsonc). */
+  scheduled: (_event: unknown, env: Env) => checkRelay(env),
+
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     const socket = /^\/api\/rooms\/([^/]+)\/socket$/.exec(pathname);
