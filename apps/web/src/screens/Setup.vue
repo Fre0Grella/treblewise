@@ -29,8 +29,8 @@ import {
   type PlayerConfig,
   type TeamConfig,
 } from '@treblewise/core';
-import { computed, ref, shallowRef, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import ModeRules from '../components/ModeRules.vue';
 import OnlineBar from '../components/online/OnlineBar.vue';
@@ -49,7 +49,7 @@ import { fill, useStrings } from '../i18n/index.js';
 import { friendId } from '../online/copy.js';
 import { colourOf } from '../lib/flight.js';
 import { PATHS } from '../router/paths.js';
-import { useAccountStore, useLobbyStore, useMatchesStore, useOnlineStore, usePlayersStore } from '../store/stores.js';
+import { useAccountStore, useLobbyStore, useMatchesStore, useOnlineStore, usePlayersStore, usePresenceStore } from '../store/stores.js';
 
 const START_SCORES = [301, 401, 501, 701, 1001];
 const MATCH_MODES: GameMode[] = ['x01', 'cricket', 'aroundTheClock', 'shanghai', 'killer'];
@@ -65,15 +65,20 @@ const lobby = useLobbyStore();
 const matches = useMatchesStore();
 const players = usePlayersStore();
 const online = useOnlineStore();
+const presence = usePresenceStore();
+const route = useRoute();
 
-/** A game with the friend in the room: the two of them play, and nobody else. */
-const friend = online.ready && online.friend && (!online.match || online.match.finished) ? online.friend.name : null;
+/** The friend to ask, once the game is chosen: "Play" beside their name leads here. */
+const invited = online.room ? undefined : presence.friends.find(({ id }) => id === route.query.with);
+/** A game with the friend in the room, or to be asked in: the two of them play, and nobody else. */
+const friend = online.ready && online.friend && (!online.match || online.match.finished) ? online.friend.name : (invited?.name ?? null);
+const mine = online.room?.me ?? (invited && { id: account.account!.playerId, name: account.account!.name });
 
 /** Who is throwing, in order. Profiles and guests look the same here. */
 // Shallow: the players go into the stored match as they are, and a deep ref
 // would make each one a Vue proxy, which IndexedDB refuses to store.
 const lineup = shallowRef<PlayerConfig[]>(
-  friend !== null ? [online.room!.me, { id: friendId(friend), name: friend, temporary: true }] : [],
+  friend !== null ? [mine!, { id: friendId(friend), name: friend, temporary: true }] : [],
 );
 const adding = ref(false);
 const draftName = ref('');
@@ -205,8 +210,20 @@ watch(
   },
 );
 
+// They said yes: on to who throws first.
+watch(
+  () => online.ready,
+  (ready) => {
+    if (!invited || !ready || ordering.value) return;
+    order.value = null;
+    ordering.value = true;
+  },
+);
+onUnmounted(presence.stopAsking);
+
 function start() {
   if (!teamsReady.value) return;
+  if (invited && !online.room) return void presence.ask(invited.id, summary.value);
   if (!ordering.value && lineup.value.length > 1) {
     order.value = null;
     ordering.value = true;
@@ -224,9 +241,14 @@ function begin(inOrder: readonly PlayerConfig[], teams?: TeamConfig[]) {
       return profile ? { ...player, name: profile.name } : player;
     });
   const playing = named(inOrder);
-  matches.start(configFor(playing.length > 0 ? playing : [{ id: 'guest-solo', name: t.setup.guest, temporary: true }], teams));
-  // Online the match starts once the room hands it back; the online screen then opens it.
-  void router.push(friend === null ? PATHS.game : PATHS.online);
+  const config = configFor(playing.length > 0 ? playing : [{ id: 'guest-solo', name: t.setup.guest, temporary: true }], teams);
+  if (friend === null) {
+    matches.start(config);
+    void router.push(PATHS.game);
+  } else {
+    // The online screen first: it opens the match once the room hands it back.
+    void router.push(PATHS.online).then(() => matches.start(config));
+  }
 }
 
 /** The game as set up, for these players in this order, and the teams they make up, if any. */
@@ -306,7 +328,7 @@ const who = computed(() => {
       <button type="button" @click="router.push(PATHS.stats)">{{ t.stats.title }}</button>
     </template>
 
-    <OnlineBar v-if="friend !== null" />
+    <OnlineBar v-if="friend !== null && online.friend" />
     <WhoStarts v-if="ordering" v-model:order="order" :players="lineup" :online="friend !== null" />
 
     <div v-else class="setup-layout">
@@ -363,9 +385,9 @@ const who = computed(() => {
             :style="lineup.length > LINEUP_COLUMN ? { gridTemplateRows: `repeat(${Math.ceil(lineup.length / 2)}, auto)` } : undefined"
           >
             <li v-for="player in lineup" :key="player.id" class="row">
-              <Flight v-if="!player.temporary" :name="player.name" :colour="colours[player.id]" :size="26" />
+              <Flight v-if="friend !== null || !player.temporary" :name="player.name" :colour="player.temporary ? invited?.colour : colours[player.id]" :size="26" />
               <span class="lineup-name">{{ player.name }}</span>
-              <span v-if="player.temporary" class="tag">{{ t.setup.guest }}</span>
+              <span v-if="friend === null && player.temporary" class="tag">{{ t.setup.guest }}</span>
               <button
                 v-if="friend === null"
                 type="button"
@@ -600,7 +622,16 @@ const who = computed(() => {
               <span class="setup-recap-details">{{ recapDetails }}</span>
               <span class="setup-summary-who">{{ who }}</span>
             </span>
-            <button type="button" class="btn-primary btn-xl setup-start" :disabled="!teamsReady" @click="start">{{ t.setup.start }}</button>
+            <template v-if="invited && presence.asking">
+              <p role="status">{{ fill(t.friends.asking, { name: invited.name }) }}</p>
+              <button type="button" class="btn-xl setup-start" @click="presence.stopAsking">{{ t.setup.cancel }}</button>
+            </template>
+            <template v-else>
+              <p v-if="invited && presence.failed" class="warning" role="alert">{{ fill(t.friends.askFailed[presence.failed], { name: invited.name }) }}</p>
+              <button type="button" class="btn-primary btn-xl setup-start" :disabled="!teamsReady" @click="start">
+                {{ invited && !online.room ? fill(t.friends.ask, { name: invited.name }) : t.setup.start }}
+              </button>
+            </template>
           </div>
         </div>
       </section>

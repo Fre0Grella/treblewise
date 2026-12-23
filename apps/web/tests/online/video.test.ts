@@ -109,6 +109,17 @@ describe('the video of an online match', () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
+  it('shows the webcam as my board when it looks at it, until a phone does', async () => {
+    const { host, states } = pair(hour);
+    await host.toggleCamera();
+    await host.setWebcam('board');
+    await settle();
+    expect(states()[1]!.friend).toMatchObject({ camera: null, board: expect.any(FakeStream) });
+    await host.setBoard(new FakeStream([track('video')]) as unknown as MediaStream);
+    await settle();
+    expect(states()[1]!.friend).toMatchObject({ camera: expect.any(FakeStream), board: expect.any(FakeStream) });
+  });
+
   it('asks for the relay only when the direct path fails, and again before its hour ends', async () => {
     reachable = (servers) => servers.some(({ username }) => username);
     const { host, paths, asked } = pair(hour);

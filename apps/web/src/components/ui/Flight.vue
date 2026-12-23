@@ -1,10 +1,11 @@
 <!-- Someone, as a dart flight in their colour with their letter; the name is always written beside it. -->
 <script setup lang="ts">
+import type { Here } from '@treblewise/core';
 import { computed } from 'vue';
 
 import { FLIGHTS, flightOf } from '../../lib/flight.js';
 
-const props = withDefaults(defineProps<{ name: string; colour?: number | null; size?: number; dot?: 'online' | 'offline' }>(), { size: 32 });
+const props = withDefaults(defineProps<{ name: string; colour?: number | null; size?: number; dot?: Here | 'offline' }>(), { size: 32 });
 const halves = computed(() => FLIGHTS[flightOf(props.name, props.colour)]!);
 const letter = computed(() => [...props.name.trim()][0]?.toUpperCase());
 </script>

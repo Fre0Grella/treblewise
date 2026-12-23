@@ -9,6 +9,7 @@
 import { FLIGHT_COLOURS, MAX_MATCH_BODY, type Account, type AccountRefusal, type MatchUpload, type SyncPage } from '@treblewise/core';
 
 import { spend, type Db } from './budget.js';
+import type { Objects } from './presence.js';
 import { leaveOthers, makeCode, part, people, setRule, spread, STATE, useCode } from './people.js';
 
 export interface AccountsEnv {
@@ -17,6 +18,7 @@ export interface AccountsEnv {
   GOOGLE_CLIENT_SECRET: string;
   /** Requests a minute, per account. */
   SYNC: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  PRESENCE: Objects;
   LOCAL?: string;
 }
 
@@ -30,6 +32,8 @@ export const LIMITS = {
   writesPerDay: 4000,
   /** One account's share, reads included, so it cannot use up everyone's day. */
   callsPerDay: 2000,
+  /** Apps connecting to the presence hub, everyone's: a few thousand of the day's 100,000 requests. */
+  presencePerDay: 5000,
   /** Codes one account tries: a claim rewrites all of a player's matches. */
   codesPerDay: 30,
   /** Players and teams of a match: the app stops at 8 and 4. */
@@ -134,19 +138,19 @@ function claims(token: string | undefined): { aud?: unknown; sub?: unknown; emai
 /** Every route that needs a session. Null when the address is none of them. */
 export async function accountRoute(request: Request, env: AccountsEnv): Promise<Response | null> {
   const { pathname, searchParams } = new URL(request.url);
-  const [, what, id, rest] = /^\/(auth\/logout|api\/(?:account|sync|matches|players|people|codes))(?:\/([^/]+))?(\/.*)?$/.exec(pathname) ?? [];
+  const [, what, id, rest] = /^\/(auth\/logout|api\/(?:account|sync|matches|players|people|codes|presence))(?:\/([^/]+))?(\/.*)?$/.exec(pathname) ?? [];
   const route = `${request.method} ${what}${id ? '/:id' : ''}${rest ?? ''}`;
   if (!ROUTES.has(route)) return null;
   // Another site's page cannot act for the player; the cookie's SameSite says the same to older browsers.
   const site = request.headers.get('sec-fetch-site');
-  if (request.method !== 'GET' && site && site !== 'same-origin') return refuse(403, 'bad_request');
+  if ((request.method !== 'GET' || what === 'api/presence') && site && site !== 'same-origin') return refuse(403, 'bad_request');
 
   const token = cookieOf(request, SESSION);
   if (!token) return refuse(401, 'signed_out');
   const hash = await sha256(token);
   const me = await env.DB
     .prepare(
-      `SELECT accounts.id, email, name, player_id, colour, bytes FROM sessions JOIN accounts ON accounts.id = account_id
+      `SELECT accounts.id, email, name, player_id, colour, hidden, bytes FROM sessions JOIN accounts ON accounts.id = account_id
        WHERE token_hash = ?1 AND expires_at > ?2`,
     )
     .bind(hash, Date.now())
@@ -159,12 +163,18 @@ export async function accountRoute(request: Request, env: AccountsEnv): Promise<
       await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?1 RETURNING account_id').bind(hash).first();
       return signedOut();
     case 'GET api/account':
-      return Response.json({ id: me.id, email: me.email, name: me.name, playerId: me.player_id, colour: me.colour } satisfies Account);
+      return Response.json({ id: me.id, email: me.email, name: me.name, playerId: me.player_id, colour: me.colour, hidden: me.hidden === 1 } satisfies Account);
     case 'DELETE api/account':
       await erase(env.DB, me.id);
       return signedOut();
     case 'GET api/people':
       return Response.json(await people(env.DB, me.id));
+    case 'GET api/presence': {
+      if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return refuse(426, 'bad_request');
+      if (!(await spend(env.DB, 'presence', LIMITS.presencePerDay))) return refuse(503, 'later');
+      const hub = env.LOCAL ? env.PRESENCE : env.PRESENCE.jurisdiction('eu');
+      return hub.get(hub.idFromName('hub')).fetch(new Request(`https://presence/?id=${encodeURIComponent(me.id)}`, request));
+    }
     case 'GET api/sync':
       return Response.json(await changes(env.DB, me.id, Math.max(0, Math.trunc(Number(searchParams.get('since')) || 0))));
   }
@@ -176,14 +186,14 @@ export async function accountRoute(request: Request, env: AccountsEnv): Promise<
   if (!(await spend(env.DB, 'account-writes', LIMITS.writesPerDay))) return refuse(503, 'later');
   switch (route) {
     case 'PUT api/account':
-      if (!text(body.name, 200) || !text(body.playerId, 100) || !(body.colour === undefined || FLIGHTS.includes(body.colour as number))) return refuse(400, 'bad_request');
+      if (!text(body.name, 200) || !text(body.playerId, 100) || !(body.colour === undefined || FLIGHTS.includes(body.colour as number)) || !(body.hidden === undefined || typeof body.hidden === 'boolean')) return refuse(400, 'bad_request');
       await env.DB
         .prepare(
-          `UPDATE accounts SET name = ?2, player_id = ?3, colour = COALESCE(?4, colour),
+          `UPDATE accounts SET name = ?2, player_id = ?3, colour = COALESCE(?4, colour), hidden = COALESCE(?5, hidden),
              was = CASE WHEN player_id <> ?3 AND json_array_length(was) < 50 THEN json_insert(was, '$[#]', player_id) ELSE was END
            WHERE id = ?1 RETURNING id`,
         )
-        .bind(me.id, body.name, body.playerId, body.colour ?? null).first();
+        .bind(me.id, body.name, body.playerId, body.colour ?? null, body.hidden === undefined ? null : Number(body.hidden)).first();
       return Response.json({});
     case 'POST api/codes': {
       const made = await makeCode(env.DB, me.id, body.playerId);
@@ -223,6 +233,7 @@ const ROUTES = new Set([
   'PUT api/players/:id',
   'DELETE api/players/:id',
   'GET api/people',
+  'GET api/presence',
   'PUT api/people/:id',
   'DELETE api/people/:id',
   'POST api/codes',
@@ -235,6 +246,7 @@ interface Me {
   name: string | null;
   player_id: string | null;
   colour: number | null;
+  hidden: number;
   bytes: number;
 }
 

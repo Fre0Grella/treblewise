@@ -7,9 +7,9 @@
  * screens ask it.
  */
 
-import { reduceGame, type GameConfig, type Hit, type Point } from '@treblewise/core';
+import { reduceGame, type GameConfig, type Here, type Hit, type Point } from '@treblewise/core';
 import { defineStore } from 'pinia';
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import { createAccount, NO_ACCOUNT, type AccountState } from '../account/sync.js';
 import { setCallerVolume } from '../caller/caller.js';
@@ -17,12 +17,13 @@ import { hookUpCaller } from '../caller/hookup.js';
 import { playBust } from '../caller/sounds.js';
 import { withFriend } from '../online/copy.js';
 import { createOnline, OFF, openRoom, type OnlineState } from '../online/session.js';
-import { openRoomLink } from '../online/socket.js';
+import { openPresenceLink, openRoomLink } from '../online/socket.js';
 import { createVideo, NO_VIDEO, type VideoState } from '../online/video.js';
 import type { PairingConnection } from '../pairing/session.js';
 import { DEFAULT_SETTINGS, getMatch, keepData, listProfiles, loadSettings, putMatch, type Settings, type StoredMatch } from '../storage/db.js';
 import { createLobbySession, recallLobbySession, type LobbySessionState, type PlayMode } from './lobbySession.js';
 import { createMatches, loadMatches, type MatchesState, type ThrowOptions } from './matches.js';
+import { createPresence, NOBODY, type Invite, type PresenceState } from '../account/presence.js';
 import { createPlayers, type PlayersState } from './players.js';
 import { refSlice, refsOf } from './refSlice.js';
 import { createSettings, type SettingsState } from './settings.js';
@@ -207,6 +208,59 @@ export const useOnlineStore = defineStore('online', () => {
     return state.room.value && match && useMatchesStore().match?.id === match.id ? match : null;
   });
   return { ...state, playing, ...online };
+});
+
+export const usePresenceStore = defineStore('presence', () => {
+  const state = refsOf<PresenceState>(NOBODY);
+  const me = () => useAccountStore().account;
+  const presence = createPresence(refSlice(state), {
+    connect: openPresenceLink,
+    onNews: () => void useAccountStore().sync(),
+    async openRoom() {
+      const online = useOnlineStore();
+      const { playerId: id, name } = me()!;
+      await online.host({ id, name });
+      return online.room ?? (online.refused === 'busy' ? 'busy' : 'offline');
+    },
+    leaveRoom: () => useOnlineStore().leave(),
+  });
+  watch(() => me()?.id, (id) => (presence.close(), id && presence.open()), { immediate: true });
+  const mine = ref<Here>('online');
+  /** Friends once both said yes. */
+  const friends = computed(() => (me()?.people?.contacts ?? []).filter(({ rule, pending }) => rule !== 'asked' && !pending));
+  watch(() => `${me()?.hidden} ${friends.value.map(({ id }) => id).join()}`, () => presence.refresh(friends.value.map(({ id }) => id)), { immediate: true });
+  // The code went to nobody else: whoever comes with it is let in.
+  watch(
+    () => [useOnlineStore().asking, useOnlineStore().friend] as const,
+    ([asking, friend]) => {
+      const online = useOnlineStore();
+      if (!state.asking.value?.code || state.asking.value.code !== online.room?.code) return;
+      if (asking) online.admit(true);
+      else if (friend) presence.accepted();
+    },
+  );
+  return {
+    ...state,
+    ...presence,
+    /** Who my friends are, and what those with the app open are doing. */
+    friends,
+    here: state.friends,
+    mine,
+    setHere(now: Here) {
+      mine.value = now;
+      presence.setHere(now);
+    },
+    /** The invites, with who sent them. */
+    inviting: computed(() => state.invites.value.flatMap((invite) => friends.value.filter(({ id }) => id === invite.from).map((friend) => ({ invite, friend })))),
+    accept(invite: Invite) {
+      presence.stopAsking();
+      presence.answer(invite, true);
+      // A room where I was waiting alone: nobody must find it open.
+      if (useOnlineStore().room) useOnlineStore().leave();
+      const { playerId: id, name } = me()!;
+      useOnlineStore().join(invite.code, { id, name });
+    },
+  };
 });
 
 export const useVideoStore = defineStore('video', () => {

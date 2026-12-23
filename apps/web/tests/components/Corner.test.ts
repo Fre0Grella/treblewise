@@ -3,7 +3,7 @@ import { fireEvent, screen } from '@testing-library/vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteProfile, listProfiles, saveSetting } from '@/storage/db.js';
-import { useAccountStore, usePlayersStore } from '@/store/stores.js';
+import { useAccountStore, useOnlineStore, usePlayersStore, usePresenceStore } from '@/store/stores.js';
 import { renderAt } from '../support/renderAt.js';
 
 const press = async (name: RegExp) => fireEvent.click(await screen.findByRole('button', { name }));
@@ -75,6 +75,29 @@ describe('the top right', () => {
     await signedIn('/account#K7M4QX');
     expect((await screen.findByDisplayValue('K7M-4QX')).tagName).toBe('INPUT');
     expect(told).toEqual([]);
+  });
+
+  it('offers a game only to a friend who can play now', async () => {
+    const { router } = await signedIn();
+    const presence = usePresenceStore();
+    presence.$patch({ here: { luca: 'match' } });
+    await press(/friends/i);
+    expect(screen.queryByRole('button', { name: 'Play with Luca' })).toBeNull();
+    presence.$patch({ here: { luca: 'online' } });
+    await press(/play with luca/i);
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/setup?with=luca'));
+    await screen.findByRole('button', { name: 'Ask Luca' });
+  });
+
+  it('shows who wants to play, and joins their room on accept', async () => {
+    const { router } = await signedIn();
+    const join = vi.spyOn(useOnlineStore(), 'join').mockImplementation(() => undefined as never);
+    usePresenceStore().$patch({ invites: [{ from: 'stranger', code: 'BBBBBB', game: 'x' }, { from: 'luca', code: 'AAAAAA', game: '501' }] });
+    const card = await screen.findByRole('alertdialog', { name: 'Luca wants to play' });
+    await fireEvent.click(card.querySelector('.btn-primary')!);
+    expect(join).toHaveBeenCalledWith('AAAAAA', { id: 'p-me', name: 'Marco' });
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/online'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('opens a small account menu, which leads to the page with all of it', async () => {

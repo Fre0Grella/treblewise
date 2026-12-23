@@ -7,13 +7,18 @@
 import { computed, ref } from 'vue';
 
 import { fill, useStrings } from '../../i18n/index.js';
-import { useOnlineStore, useVideoStore } from '../../store/stores.js';
+import { useLobbyStore, useOnlineStore, useVideoStore } from '../../store/stores.js';
 import Icon from '../ui/Icon.vue';
+import Segmented from '../ui/Segmented.vue';
 
 const t = useStrings();
 const online = useOnlineStore();
 const video = useVideoStore();
 
+/** With a phone at the board, the webcam is for the player. */
+const phone = computed(() => useLobbyStore().remoteStream !== null);
+const webcam = computed({ get: () => video.webcam, set: (shows) => void video.setWebcam(shows) });
+const webcamOptions = (['face', 'board'] as const).map((value) => ({ value, label: t.online.webcamShows[value] }));
 const name = computed(() => online.friend?.name ?? '');
 /** Nothing arrives without a path: an empty view would only look broken. */
 const through = computed(() => video.path === 'direct' || video.path === 'relay');
@@ -21,7 +26,7 @@ const views = computed(() =>
   [
     { id: 'camera', stream: video.friend.camera, label: fill(t.online.video.friend, { name: name.value }) },
     { id: 'board', stream: video.friend.board, label: fill(t.online.video.board, { name: name.value }) },
-    { id: 'me', stream: video.camera, label: t.online.video.me },
+    { id: 'me', stream: video.camera, label: webcam.value === 'board' && !phone.value ? t.online.myBoard : t.online.video.me },
   ].filter((view) => view.stream && (view.id === 'me' || through.value)),
 );
 /** The large one: whichever was clicked, the friend's camera to begin with. */
@@ -59,6 +64,7 @@ const note = computed(() => {
       <button type="button" class="btn-sm" :aria-pressed="video.mic !== null" @click="video.toggleMic()">
         {{ video.mic ? t.online.video.micOff : t.online.video.micOn }}
       </button>
+      <Segmented v-if="video.camera && !phone" v-model="webcam" :label="t.online.webcam" :options="webcamOptions" />
       <span v-if="note" role="status">{{ note }}</span>
     </div>
   </section>

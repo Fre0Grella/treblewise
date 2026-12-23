@@ -1,7 +1,8 @@
 /**
  * The API at treblewise.pages.dev/api and /auth, reached only through the
  * Pages site (apps/web/functions). It opens rooms for online matches and passes
- * each socket to its room (room.ts), and keeps the accounts (accounts.ts).
+ * each socket to its room (room.ts), keeps the accounts (accounts.ts), and
+ * knows which friends are online (presence.ts).
  *
  * It must never bill: new rooms are counted per day, well under the free
  * tier, which other projects of the account share.
@@ -11,18 +12,14 @@ import { newRoomCode, readRoomCode } from '@treblewise/core';
 
 import { accountRoute, signIn, type AccountsEnv } from './accounts.js';
 import { ROOMS_PER_DAY, spend } from './budget.js';
+import type { Objects } from './presence.js';
 import { checkRelay, type RelayEnv } from './relay.js';
 
+export { Presence } from './presence.js';
 export { Room } from './room.js';
 
-/** Just what is used of the rate limiter and Durable Objects, so tests can stand in for them. */
-interface RoomNamespace {
-  jurisdiction(name: 'eu'): RoomNamespace;
-  idFromName(name: string): unknown;
-  get(id: unknown): { fetch(request: Request): Promise<Response> };
-}
 export interface Env extends RelayEnv, AccountsEnv {
-  ROOMS: RoomNamespace;
+  ROOMS: Objects;
   /** Set by `npm run dev` only: the local runtime has no jurisdictions, and Google sends people back to localhost. */
   LOCAL?: string;
   CALLS: { limit(options: { key: string }): Promise<{ success: boolean }> };

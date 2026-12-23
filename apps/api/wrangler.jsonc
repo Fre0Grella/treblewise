@@ -10,8 +10,11 @@
     // Made with `wrangler d1 create treblewise-api --jurisdiction eu`.
     { "binding": "DB", "database_name": "treblewise-api", "database_id": "3d5971d6-3732-46e7-ae0c-6d843446a04b" },
   ],
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "PRESENCE", "class_name": "Presence" }] },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] },
+    { "tag": "v2", "new_sqlite_classes": ["Presence"] },
+  ],
   // The relay's real usage, read back (src/relay.ts). Every minute: abuse at
   // full speed must not get from our 900 GB to the billed 1,000 in between.
   "triggers": { "crons": ["* * * * *"] },

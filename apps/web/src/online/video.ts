@@ -31,6 +31,8 @@ export interface VideoState {
   /** My webcam, once I have turned it on. */
   camera: MediaStream | null;
   mic: MediaStream | null;
+  /** The webcam looks at my board, not at me: only while no phone does. */
+  webcam: 'face' | 'board';
   /** Why the camera or the microphone did not start. */
   refused: 'camera' | 'mic' | null;
   /** What the friend shows, and the tracks it arrives on. */
@@ -41,6 +43,7 @@ export interface VideoState {
 export const NO_VIDEO: VideoState = {
   camera: null,
   mic: null,
+  webcam: 'face',
   refused: null,
   friend: { camera: null, board: null, voice: null },
   path: 'off',
@@ -90,14 +93,18 @@ export function createVideo(state: Slice<VideoState>, deps: VideoDeps) {
   /** Signals are handled one at a time: an answer must not overtake the offer before it. */
   let queue = Promise.resolve();
 
-  const mine = (): Shows => ({ camera: state.get().camera !== null, board: board !== null, mic: state.get().mic !== null });
+  const outgoing = (): (MediaStreamTrack | null)[] => {
+    const { camera, mic, webcam } = state.get();
+    const track = camera?.getVideoTracks()[0] ?? null;
+    const atBoard = webcam === 'board' && !board;
+    return [atBoard ? null : track, atBoard ? track : board, mic?.getAudioTracks()[0] ?? null];
+  };
+  const mine = (): Shows => {
+    const [camera, boardOut, voice] = outgoing().map((track) => track !== null);
+    return { camera: camera!, board: boardOut!, mic: voice! };
+  };
   const any = (shows: Shows) => shows.camera || shows.board || shows.mic;
   const tellShows = () => seat && deps.signal({ type: 'shows', call, shows: mine() });
-
-  const outgoing = (): (MediaStreamTrack | null)[] => {
-    const { camera, mic } = state.get();
-    return [camera?.getVideoTracks()[0] ?? null, board, mic?.getAudioTracks()[0] ?? null];
-  };
 
   function showFriend() {
     const arriving = pc?.getTransceivers().map((place) => place.receiver.track) ?? [];
@@ -262,6 +269,11 @@ export function createVideo(state: Slice<VideoState>, deps: VideoDeps) {
   return {
     toggleCamera: () => toggle('camera'),
     toggleMic: () => toggle('mic'),
+    /** What my webcam looks at. */
+    async setWebcam(webcam: VideoState['webcam']) {
+      state.set({ webcam });
+      await changed();
+    },
 
     /** The phone's video of my board, or null when no phone is paired. */
     async setBoard(stream: MediaStream | null) {

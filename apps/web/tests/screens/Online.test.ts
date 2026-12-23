@@ -125,6 +125,7 @@ describe('playing online', () => {
     expect(screen.getByText(/bob is closest/i)).toBeDefined();
     expect(container.textContent).toContain(' mm');
     await fireEvent.click(screen.getByRole('button', { name: 'Start match' }));
+    await vi.waitFor(() => expect(start).toHaveBeenCalled());
     expect(start.mock.calls[0]![0].players.map(({ id }) => id)).toEqual(['online:bob', 'ann']);
   });
 

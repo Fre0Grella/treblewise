@@ -14,6 +14,8 @@ export interface Account {
   playerId: string | null;
   /** Of their dart flight, 0 to FLIGHT_COLOURS - 1; null until they pick one. */
   colour: number | null;
+  /** Friends do not see them online. */
+  hidden: boolean;
 }
 
 export const FLIGHT_COLOURS = 6;

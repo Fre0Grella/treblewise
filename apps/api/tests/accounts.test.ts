@@ -6,6 +6,8 @@ import { database } from './database.js';
 
 const HOME = 'https://treblewise.pages.dev';
 let env: AccountsEnv;
+/** Answers with the account it is told. */
+const hub: AccountsEnv['PRESENCE'] = { jurisdiction: () => hub, idFromName: () => 0, get: () => ({ fetch: async (request) => new Response(new URL(request.url).searchParams.get('id')) }) };
 /** Who Google says is signing in. */
 let google: { sub: string; email: string; aud?: string };
 
@@ -43,7 +45,7 @@ function browser() {
 const rows = async (table: string) => (await env.DB.prepare(`SELECT * FROM ${table}`).all<Record<string, unknown>>()).results;
 
 beforeEach(() => {
-  env = { DB: database(), GOOGLE_CLIENT_ID: 'us', GOOGLE_CLIENT_SECRET: 's', SYNC: { limit: async () => ({ success: true }) } };
+  env = { DB: database(), GOOGLE_CLIENT_ID: 'us', GOOGLE_CLIENT_SECRET: 's', PRESENCE: hub, SYNC: { limit: async () => ({ success: true }) } };
   vi.stubGlobal('fetch', async () => {
     const part = btoa(JSON.stringify({ aud: 'us', ...google })).replace(/=/g, '');
     return Response.json({ id_token: `h.${part}.s` });
@@ -325,6 +327,18 @@ describe('other people', () => {
     await marco.call('/api/account', 'PUT', { name: 'Marco', playerId: 'm-me' }); // an app from before
     expect(await colour()).toBe(0);
     expect((await marco.call('/api/account', 'PUT', { name: 'Marco', playerId: 'm-me', colour: 6 })).status).toBe(400);
+    await marco.call('/api/account', 'PUT', { name: 'Marco', playerId: 'm-me', hidden: true });
+    expect(await (await marco.call('/api/account')).json()).toMatchObject({ colour: 0, hidden: true });
+  });
+
+  it('opens the presence hub only for who is signed in, from our own page', async () => {
+    const ann = browser();
+    const open = (headers = {}) => ann.call('/api/presence?id=bob', 'GET', undefined, { upgrade: 'websocket', ...headers });
+    expect((await open()).status).toBe(401);
+    await ann.signIn('ann');
+    const { id } = (await (await ann.call('/api/account')).json()) as { id: string };
+    expect(await (await open()).text()).toBe(id);
+    expect((await open({ 'sec-fetch-site': 'cross-site' })).status).toBe(403);
   });
 
   it('a code is refused when it is old, wrong, or the player is someone already', async () => {

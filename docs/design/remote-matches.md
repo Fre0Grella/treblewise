@@ -1,6 +1,7 @@
 # Remote matches with live video
 
-Status: **approved** 2026-12-22. Built: step 1 of the order of work (scores).
+Status: **approved** 2026-12-22. Built: all of the order of work but
+getting back in from another computer.
 The study for issue #61.
 
 Two friends, each at their own board, play a match and see each other throw.
@@ -92,10 +93,31 @@ sequenceDiagram
 
 - The code works for 24 hours, for one friend. Both see their own camera before
   they join.
-- **With an account** (later): invite a friend by name, with no code and no "Let
-  in". The invite shows while their app is open. A friends list shows who is
-  online, and each person can switch that off.
+- **With an account**: "Play" beside a friend, choose the game, "Ask Luca". No
+  code and no "Let in" ([Friends](#friends)).
 - One online match at a time.
+
+### Friends
+
+One Durable Object, the **presence hub** (`apps/api/src/presence.ts`), holds a
+socket for each open app of who is signed in. It stores nothing.
+
+| Friends see | When |
+| --- | --- |
+| Online | The app is open on a computer |
+| In a match | A match is on, or both are in an online room |
+| On a phone | Only on a phone, which cannot play online |
+| Offline | The app is closed, or "Friends see me online" is off |
+
+- Only friends who both said yes are told. The hub reads that from D1 at every
+  message, and takes who you are from the session, never from the app.
+- An invite carries the room's code and a line about the game. It lasts a
+  minute and reaches only a friend who is online. One you missed stays on that
+  device for the day.
+- Never during a match: it goes straight to the missed ones.
+- Limits: 5,000 connections a day for everyone, 10 open apps and 200 messages in
+  10 minutes per account. Past them the friends look offline; nothing else stops.
+- Without a phone at the board, the webcam can show your board and not you.
 
 ### Who starts
 
@@ -274,7 +296,9 @@ After the move to `treblewise.pages.dev`:
 2. The player's video, with the relay and its guard. **Done**:
    `apps/web/src/online/video.ts`, `apps/api/src/relay.ts`.
 3. The board stream, microphone, and coming back after a drop. **Done**.
-4. With accounts: invite by name, who is online, back in from any computer.
+4. With accounts: invite by name and who is online, **done**
+   (`apps/api/src/presence.ts`, `apps/web/src/account/presence.ts`); back in from
+   any computer, not yet.
 
 ## Still to check
 

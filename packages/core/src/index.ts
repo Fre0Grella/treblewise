@@ -24,3 +24,4 @@ export * from './vision/boardFinder/index.js';
 export * from './contribution.js';
 export * from './account.js';
 export * from './online.js';
+export * from './presence.js';

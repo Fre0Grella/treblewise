@@ -7,6 +7,7 @@ import { PATHS } from '../router/paths.js';
 import { useAccountStore, usePlayersStore } from '../store/stores.js';
 import FlightPicker from './FlightPicker.vue';
 import Flight from './ui/Flight.vue';
+import Switch from './ui/Switch.vue';
 
 const t = useStrings();
 const account = useAccountStore();
@@ -23,6 +24,8 @@ const confirmErase = ref(false);
 /** The server could not be asked. */
 const notDone = ref(false);
 const ask = async (done: Promise<boolean>) => !(notDone.value = !(await done));
+
+const seen = computed({ get: () => !me.value.hidden, set: (on) => void ask(account.change({ hidden: !on })) });
 
 async function rename(field: HTMLInputElement) {
   const name = field.value.trim();
@@ -45,6 +48,7 @@ async function rename(field: HTMLInputElement) {
         {{ t.friends.name }}
         <input :value="me.name" maxlength="40" @change="rename($event.target as HTMLInputElement)" />
       </label>
+      <Switch v-model="seen" :label="t.friends.seen" :note="t.friends.seenNote" />
     </div>
 
     <div class="account-column">

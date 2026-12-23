@@ -11,7 +11,8 @@ import { useRouter } from 'vue-router';
 
 import { fill, useStrings } from '../i18n/index.js';
 import { PATHS } from '../router/paths.js';
-import { useAccountStore, useMatchesStore, usePlayersStore } from '../store/stores.js';
+import { isPhone } from '../lib/device.js';
+import { useAccountStore, useMatchesStore, useOnlineStore, usePlayersStore, usePresenceStore } from '../store/stores.js';
 import FlightPicker from './FlightPicker.vue';
 import QrCode from './QrCode.vue';
 import Flight from './ui/Flight.vue';
@@ -29,6 +30,7 @@ const router = useRouter();
 const account = useAccountStore();
 const players = usePlayersStore();
 const matches = useMatchesStore();
+const presence = usePresenceStore();
 
 const dialog = ref<HTMLDialogElement | null>(null);
 onMounted(() => {
@@ -56,6 +58,16 @@ const signedIn = computed(() => account.account !== null);
 const contacts = computed(() => account.account?.people?.contacts ?? []);
 const asking = computed(() => contacts.value.filter(({ rule }) => rule === 'asked'));
 const friends = computed(() => contacts.value.filter(({ rule }) => rule !== 'asked'));
+const online = computed(() => friends.value.filter(({ id }) => presence.here[id]));
+const offline = computed(() => friends.value.filter(({ id }) => !presence.here[id]));
+const missed = computed(() => presence.missed.flatMap(({ from, at }) => friends.value.filter(({ id }) => id === from).map((one) => ({ ...one, at }))));
+const timeOf = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+/** One online match at a time: a room already open is shown instead. */
+const play = (id: string) => void router.push(useOnlineStore().room ? PATHS.online : { path: PATHS.setup, query: { with: id } });
+function join(invite: (typeof presence.inviting)[number]['invite']) {
+  presence.accept(invite);
+  void router.push(PATHS.online);
+}
 const scored = computed(() => account.account?.people?.waiting ?? []);
 const guests = computed(() => players.profiles.filter(({ id }) => id !== account.account?.playerId && !friends.value.some(({ playerId }) => playerId === id)));
 
@@ -147,8 +159,17 @@ function signIn() {
       <p v-if="said" role="status">{{ said }}</p>
 
       <template v-if="view.on === 'list'">
-        <section v-if="asking.length || scored.length" :aria-label="t.friends.waiting">
+        <section v-if="asking.length || scored.length || presence.inviting.length || missed.length" :aria-label="t.friends.waiting">
           <h3>{{ t.friends.waiting }}</h3>
+          <div v-for="{ invite, friend: one } in presence.inviting" :key="`g-${one.id}`" class="friend-row">
+            <Flight :name="one.name" :colour="one.colour" :size="42" :dot="presence.here[one.id]" />
+            <span class="friend-who"><b>{{ one.name }}</b><span>{{ fill(t.friends.wantsGame, { game: invite.game }) }}</span></span>
+            <div class="friend-answer">
+              <p v-if="isPhone()" class="hint">{{ t.lobby.onlineReason }}</p>
+              <button v-else type="button" class="btn-primary" @click="join(invite)">{{ t.friends.accept }}</button>
+              <button type="button" @click="presence.answer(invite, false)">{{ t.friends.notNow }}</button>
+            </div>
+          </div>
           <div v-for="one in asking" :key="one.id" class="friend-row">
             <Flight :name="one.name" :colour="one.colour" :size="42" />
             <span class="friend-who"><b>{{ one.name }}</b><span>{{ t.friends.wantsFriends }}</span></span>
@@ -168,6 +189,11 @@ function signIn() {
               <button type="button" @click="answer(one.id, 'refuse')">{{ t.friends.no }}</button>
             </div>
           </div>
+          <div v-for="one in missed" :key="`w-${one.id}`" class="friend-row">
+            <Flight :name="one.name" :colour="one.colour" :size="42" />
+            <span class="friend-who"><b>{{ one.name }}</b><span>{{ fill(t.friends.wanted, { time: timeOf(one.at) }) }}</span></span>
+            <button type="button" class="btn-quiet btn-icon" :aria-label="fill(t.friends.forget, { name: one.name })" @click="presence.forget(one.id)"><Icon name="close" /></button>
+          </div>
         </section>
 
         <section :aria-label="t.friends.title">
@@ -180,11 +206,23 @@ function signIn() {
             <button type="button" class="btn-primary" @click="signIn">{{ t.friends.signIn }}</button>
           </template>
           <p v-else-if="!friends.length" class="hint">{{ t.friends.nobody }}</p>
-          <button v-for="one in friends" :key="one.id" type="button" class="friend-row" @click="show({ on: 'friend', id: one.id })">
-            <Flight :name="one.name" :colour="one.colour" :size="42" />
-            <span class="friend-who"><b>{{ one.name }}</b><span>{{ one.pending ? t.friends.pending : one.playerId ? playedHere(one.playerId) : '' }}</span></span>
-            <Icon name="chevron-right" />
-          </button>
+          <div v-for="one in online" :key="one.id" class="friend-line">
+            <button type="button" class="friend-row" @click="show({ on: 'friend', id: one.id })">
+              <Flight :name="one.name" :colour="one.colour" :size="42" :dot="presence.here[one.id]" />
+              <span class="friend-who"><b>{{ one.name }}</b><span>{{ t.friends.here[presence.here[one.id]!] }}</span></span>
+            </button>
+            <button v-if="presence.here[one.id] === 'online' && !isPhone()" type="button" class="btn-primary" :aria-label="fill(t.friends.playWith, { name: one.name })" @click="play(one.id)">
+              {{ t.friends.play }}
+            </button>
+          </div>
+          <details v-if="offline.length" class="fold" :open="!online.length">
+            <summary>{{ fill(t.friends.offline, { n: offline.length }) }}</summary>
+            <button v-for="one in offline" :key="one.id" type="button" class="friend-row" @click="show({ on: 'friend', id: one.id })">
+              <Flight :name="one.name" :colour="one.colour" :size="42" dot="offline" />
+              <span class="friend-who"><b>{{ one.name }}</b><span>{{ one.pending ? t.friends.pending : one.playerId ? playedHere(one.playerId) : '' }}</span></span>
+              <Icon name="chevron-right" />
+            </button>
+          </details>
         </section>
 
         <section :aria-label="t.friends.guests">

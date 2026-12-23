@@ -472,6 +472,54 @@ h2 {
   border: 2px solid var(--text-dim);
 }
 
+.flight-dot-match {
+  background: var(--busy);
+}
+
+.flight-dot-phone {
+  background: var(--bg-raised);
+  border: 2px solid var(--accent);
+}
+
+.corner-faces {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Short of room, what waits comes before who is there. */
+@media (max-width: 899px) {
+  .corner-waiting .corner-faces {
+    display: none;
+  }
+}
+
+.friend-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.friend-line > .friend-row {
+  flex: 1;
+}
+
+.invite-card {
+  position: fixed;
+  z-index: 30;
+  top: 72px;
+  right: var(--page-edge, var(--space-4));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(380px, calc(100vw - 32px));
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg-hover);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 60%);
+}
+
 .flight-picker {
   display: flex;
   gap: var(--space-1);

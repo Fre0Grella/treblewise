@@ -184,6 +184,8 @@ export interface AccountRecord {
   gone: { matches: string[]; players: string[] };
   /** Of their dart flight. Missing until the first sync since flights exist, as `people` is. */
   colour?: number | null;
+  /** Friends do not see them online. */
+  hidden?: boolean;
   /** Friends and what waits, as last read: shown offline too. */
   people?: People;
 }

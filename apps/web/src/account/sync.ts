@@ -190,10 +190,11 @@ export function createAccount(state: Slice<AccountState>, deps: AccountDeps) {
     state.set({ syncing: true });
     try {
       // Someone else may have signed in on this browser: nothing of theirs and mine may mix.
-      const { id, name, colour } = await call<Account>('GET', '/api/account');
+      const { id, name, colour, hidden } = await call<Account>('GET', '/api/account');
       if (id !== mine.id) throw new Refused('signed_out');
       mine.name = name ?? mine.name;
       mine.colour = colour;
+      mine.hidden = hidden;
       await newIds();
       await pull(mine);
       mine.people = await call<People>('GET', '/api/people');
@@ -252,14 +253,14 @@ export function createAccount(state: Slice<AccountState>, deps: AccountDeps) {
     setRule: (id: string, body: { rule: Rule; say?: 'accept' | 'refuse'; playerId?: string }) => told('PUT', `/api/people/${id}`, body),
     /** Not friends, or not any more. */
     part: (id: string) => told('DELETE', `/api/people/${id}`),
-    /** My name or the colour of my flight; false when the server could not be told. */
-    change: (what: { name?: string; colour?: number }) =>
+    /** My name, the colour of my flight, or whether friends see me online; false when the server could not be told. */
+    change: (what: { name?: string; colour?: number; hidden?: boolean }) =>
       alone(async () => {
         const mine = await record();
         if (!mine) return false;
         const next = { ...mine, ...what };
         try {
-          await call('PUT', '/api/account', { name: next.name, playerId: next.playerId, colour: what.colour });
+          await call('PUT', '/api/account', { name: next.name, playerId: next.playerId, colour: what.colour, hidden: what.hidden });
         } catch {
           return false;
         }

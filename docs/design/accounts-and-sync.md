@@ -153,7 +153,8 @@ which are anonymous.
 | `GET /api/people` | Friends and requests, by which rule, and how many matches of whom wait |
 | `PUT /api/people/:id` | Accept a friend, set the rule (ask, always, blocked), answer the matches that wait |
 | `DELETE /api/people/:id` | Refuse a friend, or stop being friends |
-| `GET`, `PUT`, `DELETE /api/account` | Who is signed in; which player is them; erase everything |
+| `GET`, `PUT`, `DELETE /api/account` | Who is signed in; which player is them, whether friends see them online; erase everything |
+| `GET /api/presence` | A socket: which friends are online, and invites ([remote matches](remote-matches.md#friends)) |
 
 ```sql
 accounts (id, google_sub, email, name, created_at)

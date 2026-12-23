@@ -335,6 +335,7 @@ describe('the API', () => {
     };
     env = {
       ROOMS: namespace,
+      PRESENCE: namespace,
       CALLS: { limit: async () => ({ success: allowed }) },
       ...relayEnv(),
       GOOGLE_CLIENT_ID: '',
