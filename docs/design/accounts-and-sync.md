@@ -1,7 +1,6 @@
 # Accounts and cloud sync
 
-Status: **approved** 2026-12-22. Your own devices: **implemented** 2026-12-23.
-Claims, friends and shared matches: not built. The study for issue #60.
+Status: **approved** 2026-12-22. **Implemented** 2026-12-23. The study for issue #60.
 
 A player signs in and finds their matches on every device, including those
 scored on a friend's phone. The app still works with no account and no
@@ -55,8 +54,8 @@ Both need the two people to be signed in, once. After that it works offline.
 | Past matches | Go to Luca's account | None |
 | New matches | Accepted by themselves | Luca is asked |
 
-A code works once and expires after 7 days. A claim is refused when the two
-players were in the same match, as one person cannot hold two places.
+A code works once and expires after 7 days. An account can be only one player of
+a list, as one person cannot hold two places in a match.
 
 ### A match scored on someone else's phone
 
@@ -146,8 +145,9 @@ which are anonymous.
 | `PUT`, `DELETE /api/matches/:id` | Store a match; take it out of your history |
 | `PUT`, `DELETE /api/players/:id` | The same for a player on your list |
 | `POST /api/codes`, `POST /api/codes/:code` | Make a claim or friend code; use one |
+| `GET /api/people` | Who is linked, by which rule, and the matches to answer |
 | `POST /api/matches/:id/answer` | Accept or refuse |
-| `PUT /api/contacts/:id` | Set the rule: ask, always, blocked |
+| `PUT /api/people/:id` | Set the rule: ask, always, blocked |
 | `GET`, `PUT`, `DELETE /api/account` | Who is signed in; which player is them; erase everything |
 
 ```sql
@@ -161,8 +161,7 @@ contacts (account_id, other_id, rule)                 -- ask, always, blocked
 codes    (code, account_id, player_id, expires_at)    -- player_id: a claim
 ```
 
-The tables as built, without those of step 5, are in
-`apps/api/migrations/0003_accounts.sql`. `body` is base64 text, a third bigger,
+The tables as built are in `apps/api/migrations/`. `body` is base64 text, a third bigger,
 because D1 hands bytes over as a list of numbers, too slow for the 10 ms below.
 
 - **What to send is found by comparing** the matches with what the server is
@@ -224,8 +223,10 @@ On Workers Free, D1 refuses requests over the limit and never bills. The guard
 keeps one user, or this app, from using up what the others need:
 
 - 20 MB per account (about 8 years at the pace above), 1 MB per match;
-- new accounts stop when the database reaches 400 MB;
-- a daily budget of writes, as contributions have, and a rate limit per account.
+- new accounts and new uploads stop when the database reaches 400 MB;
+- a daily budget of writes, as contributions have, and for each account a rate
+  limit and its own daily share (2,000 calls, 30 codes), so one cannot use up
+  everyone's day.
 
 When a limit is reached the app keeps working on the device and says that sync
 is paused. Before any move to Workers Paid, the guard must cover the paid usage
@@ -265,8 +266,8 @@ To check with someone qualified before launch; this is not legal advice.
 - Two accounts, three devices and an in-memory server: offline changes, a
   correction, deletion by one of the two, the same name on both sides, sync cut
   half-way.
-- Claim: past matches move, a used or expired code fails, two places in one
-  match is refused.
+- Claim: past matches move, a used or expired code fails, a second player for
+  the same account is refused.
 - Every route refuses another account's data; a blocked or unknown account
   cannot put a match in anyone's history.
 - Deleting an account leaves no email, name or session behind.
@@ -280,7 +281,8 @@ To check with someone qualified before launch; this is not legal advice.
 3. Remote matches by invite link, if #61 says yes. No account needed.
 4. Sign-in, account deletion, sync of your own devices.
    **Done**: `apps/api/src/accounts.ts`, `apps/web/src/account/`.
-5. Claims, friends and shared matches.
+5. Claims, friends and shared matches. **Done**: `apps/api/src/people.ts`,
+   `apps/web/src/components/AccountPeople.vue`.
 
 ## Still to check
 

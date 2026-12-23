@@ -182,12 +182,15 @@ onUnmounted(() => online.room || video.end());
 
       <p v-else>{{ online.connected ? fill(t.online.asking, { name: online.friend?.name ?? '' }) : t.online.reconnecting }}</p>
 
-      <div v-if="confirmLeave" class="controls" role="alertdialog" :aria-label="t.online.leave">
-        <p>{{ t.online.leaveConfirm }}</p>
-        <button type="button" class="btn-quiet" @click="confirmLeave = false">{{ t.online.stay }}</button>
-        <button type="button" class="btn-danger-solid" @click="leave">{{ t.online.leave }}</button>
-      </div>
-      <button v-else type="button" class="btn-quiet btn-sm" @click="unfinished ? (confirmLeave = true) : leave()">{{ inside ? t.online.leave : t.online.cancel }}</button>
+      <!-- Not from here when the match is in another tab: this copy may be behind. -->
+      <template v-if="online.refused !== 'elsewhere'">
+        <div v-if="confirmLeave" class="controls" role="alertdialog" :aria-label="t.online.leave">
+          <p>{{ t.online.leaveConfirm }}</p>
+          <button type="button" class="btn-quiet" @click="confirmLeave = false">{{ t.online.stay }}</button>
+          <button type="button" class="btn-danger-solid" @click="leave">{{ t.online.leave }}</button>
+        </div>
+        <button v-else type="button" class="btn-quiet btn-sm" @click="unfinished ? (confirmLeave = true) : leave()">{{ inside ? t.online.leave : t.online.cancel }}</button>
+      </template>
     </section>
 
     <section v-if="!oldAddress && (online.room || !onPhone) && online.refused !== 'elsewhere'" class="panel">

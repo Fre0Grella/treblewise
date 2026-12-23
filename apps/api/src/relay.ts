@@ -108,30 +108,27 @@ export async function checkRelay(env: RelayEnv, now = Date.now()): Promise<void>
   // Thrown, so the run is marked failed; giveRelay stops by itself once the last check is old.
   if (!usage || errors?.length) throw new Error(`relay usage unknown: ${errors?.[0]?.message ?? response.status}`);
 
-  let total = 0;
-  for (const { dimensions, sum } of usage.days) {
-    total += sum.egressBytes;
-    if (!sum.egressBytes) continue;
-    await env.DB.prepare(
-      `INSERT INTO spent (day, what, used) VALUES (?1, 'relay', ?2)
-       ON CONFLICT (day, what) DO UPDATE SET used = ?2 WHERE used < ?2 RETURNING used`,
-    )
-      .bind(dimensions.date, sum.egressBytes)
-      .first();
-  }
+  const total = usage.days.reduce((all, { sum }) => all + sum.egressBytes, 0);
+  await env.DB.prepare(
+    `INSERT INTO spent (day, what, used) SELECT value ->> 'day', 'relay', value ->> 'bytes' FROM json_each(?1) WHERE value ->> 'bytes' > 0
+     ON CONFLICT (day, what) DO UPDATE SET used = excluded.used WHERE used < excluded.used RETURNING used`,
+  )
+    .bind(JSON.stringify(usage.days.map(({ dimensions, sum }) => ({ day: dimensions.date, bytes: sum.egressBytes }))))
+    .all();
 
   const today = usage.days.find(({ dimensions }) => dimensions.date === dayOf(now))?.sum.egressBytes ?? 0;
   const everyone = total >= RELAY.per31Days || today >= RELAY.perDay;
   const greedy = new Set(usage.users.filter(({ sum }) => sum.egressBytes > RELAY.perAccess).map(({ dimensions }) => dimensions.username));
   const { results } = await env.DB.prepare('DELETE FROM relays WHERE until <= ?1 RETURNING until').bind(now).all().then(() =>
-    env.DB.prepare('SELECT username FROM relays').all<{ username: string }>(),
+    env.DB.prepare('SELECT username FROM relays ORDER BY RANDOM()').all<{ username: string }>(),
   );
-  for (const { username } of results) {
-    if (!everyone && !greedy.has(username)) continue;
-    const revoked = await turn(env, `${encodeURIComponent(username)}/revoke`);
-    if (!revoked.ok) throw new Error(`relay access not taken back: ${revoked.status}`);
-    await env.DB.prepare('DELETE FROM relays WHERE username = ?1 RETURNING until').bind(username).first();
-  }
+  // A run may make 50 requests: the others are for the next minute. One that fails must not keep the rest connected.
+  const taken = results.filter(({ username }) => everyone || greedy.has(username)).slice(0, 40);
+  const revoked = await Promise.all(taken.map(({ username }) => turn(env, `${encodeURIComponent(username)}/revoke`).then(({ ok }) => ok, () => false)));
+  await env.DB.prepare('DELETE FROM relays WHERE username IN (SELECT value FROM json_each(?1)) RETURNING until')
+    .bind(JSON.stringify(taken.filter((_, i) => revoked[i]).map(({ username }) => username)))
+    .all();
+  if (revoked.includes(false)) throw new Error('relay access not taken back');
 
   await env.DB.prepare(
     `INSERT INTO spent (day, what, used) VALUES ('last', 'relay-check', ?1)

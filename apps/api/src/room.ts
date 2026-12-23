@@ -21,8 +21,10 @@ export const SILENT_MS = 40_000;
 const RENEW_MS = 6 * 60_000;
 /** More than the two players, someone asking and a few reloads never need. */
 const MAX_SOCKETS = 8;
-/** Messages a socket may send in ten seconds: far more than darts, so it stops only a runaway. */
-const MAX_BURST = 200;
+/** Messages a player may send in ten minutes, over all their connections: far more than darts, so it stops only a runaway. */
+const MAX_MESSAGES = 600;
+/** Times "over" is written down: each is one of the day's writes, and undoing the last dart takes two. */
+const MAX_OVERS = 20;
 
 /** Just what is used of a hibernating socket and of the object's state, so tests can stand in for them. */
 export interface RoomSocket {
@@ -53,6 +55,7 @@ interface Stored {
   host: { token: string; name: string };
   guest: { token: string; name: string } | null;
   over: boolean;
+  overs?: number;
   /** The relay access given to this pair, while it lasts. */
   relay?: RelayAccess;
 }
@@ -64,8 +67,8 @@ const cleanName = (name: unknown) =>
   (typeof name === 'string' ? name : '').replace(/\p{C}/gu, '').trim().slice(0, 40) || 'Player';
 
 export class Room {
-  /** Messages per socket in the current ten seconds. Lost when the room sleeps, which is a pause anyway. */
-  private bursts = new WeakMap<RoomSocket, { until: number; count: number }>();
+  /** Messages per player, or per socket that is nobody yet. Lost when the room sleeps, which is a pause anyway. */
+  private sent = new Map<Seat | RoomSocket, { until: number; count: number }>();
 
   /** Both players ask at once when their path fails: one access does. */
   private giving: Promise<RelayAccess | null> | null = null;
@@ -97,9 +100,12 @@ export class Room {
   }
 
   async connect(socket: RoomSocket): Promise<void> {
-    const crowded = this.ctx.getWebSockets().length >= MAX_SOCKETS;
+    const here = this.ctx.getWebSockets();
+    // Connections that never said who they are must not keep a player out.
+    const nobody = here.length >= MAX_SOCKETS ? here.find((one) => !this.who(one)) : undefined;
+    nobody?.close(1008, 'silent');
     this.ctx.acceptWebSocket(socket);
-    if (crowded) this.refuse(socket, 'full');
+    if (here.length >= MAX_SOCKETS && !nobody) this.refuse(socket, 'full');
     else if (!(await this.stored())) this.refuse(socket, 'gone');
   }
 
@@ -139,7 +145,9 @@ export class Room {
         if (seat && this.bothHere()) await this.relay();
         return;
       case 'over':
-        if (seat && room.over !== (message.over === true)) await this.ctx.storage.put('room', { ...room, over: message.over === true });
+        if (seat && room.over !== (message.over === true) && (room.overs ?? 0) < MAX_OVERS) {
+          await this.ctx.storage.put('room', { ...room, over: message.over === true, overs: (room.overs ?? 0) + 1 } satisfies Stored);
+        }
         return;
       case 'leave':
         if (seat) await this.erase('ended', socket);
@@ -148,6 +156,7 @@ export class Room {
   }
 
   async webSocketClose(socket: RoomSocket): Promise<void> {
+    this.sent.delete(socket);
     const room = await this.stored();
     if (!room || !this.who(socket)) return;
     this.tellSeats(room, [socket]);
@@ -278,13 +287,14 @@ export class Room {
 
   private tooMany(socket: RoomSocket): boolean {
     const now = Date.now();
-    const burst = this.bursts.get(socket);
-    if (!burst || now > burst.until) {
-      this.bursts.set(socket, { until: now + 10_000, count: 1 });
+    const who = this.seatOf(socket) ?? socket;
+    const sent = this.sent.get(who);
+    if (!sent || now > sent.until) {
+      this.sent.set(who, { until: now + 600_000, count: 1 });
       return false;
     }
-    burst.count += 1;
-    return burst.count > MAX_BURST;
+    sent.count += 1;
+    return sent.count > MAX_MESSAGES;
   }
 
   private say(socket: RoomSocket, message: FromRoom): void {

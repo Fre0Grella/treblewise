@@ -7,7 +7,8 @@ export const ROOMS_PER_DAY = 1000;
 export interface Statement {
   bind(...values: unknown[]): Statement;
   first<T>(): Promise<T | null>;
-  all<T>(): Promise<{ results: T[] }>;
+  /** `size_after`: the bytes the whole database takes. */
+  all<T>(): Promise<{ results: T[]; meta: { size_after: number } }>;
 }
 export interface Db {
   prepare(sql: string): Statement;

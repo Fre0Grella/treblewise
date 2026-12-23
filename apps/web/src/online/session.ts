@@ -249,7 +249,8 @@ export function createOnline(state: Slice<OnlineState>, deps: OnlineDeps) {
           link?.close();
           link = null;
           round = null;
-          state.set({ connected: false, ready: false, refused: 'elsewhere' });
+          // No friend until the seat is back: the board is then shown to them again.
+          state.set({ connected: false, ready: false, friend: null, refused: 'elsewhere' });
         } else letGo(message.reason);
         return;
       case 'passed':

@@ -10,13 +10,14 @@ import { LASTS, Room, SILENT_MS, type RoomSocket, type RoomState } from '../src/
 
 /** Cloudflare's side: gives numbered access, reports the usage it is told, and records what is taken back. */
 function cloudflare() {
-  const it = { given: 0, revoked: [] as string[], days: {} as Record<string, number>, users: {} as Record<string, number>, analytics: true };
+  const it = { given: 0, revoked: [] as string[], days: {} as Record<string, number>, users: {} as Record<string, number>, analytics: true, stuck: '' };
   vi.stubGlobal('fetch', async (url: string) => {
     if (url.endsWith('/generate-ice-servers')) {
       it.given += 1;
       return Response.json({ iceServers: [{ urls: ['stun:x'] }, { urls: ['turn:x'], username: `user${it.given}`, credential: 'c' }] }, { status: 201 });
     }
     if (url.endsWith('/revoke')) {
+      if (it.stuck && url.includes(it.stuck)) return new Response(null, { status: 500 });
       it.revoked.push(url.split('/').at(-2)!);
       return new Response(null, { status: 204 });
     }
@@ -219,8 +220,23 @@ describe('a room', () => {
     await room().webSocketMessage(guest, 'x'.repeat(1_000_001));
     expect(guest.readyState).toBe(3);
     const awake = room();
-    for (let n = 0; n < 201; n += 1) await awake.webSocketMessage(host, '{"type":"over","over":false}');
+    for (let n = 0; n < 601; n += 1) await awake.webSocketMessage(host, '{"type":"over","over":false}');
     expect(host.readyState).toBe(3);
+  });
+
+  it('lets a player back in past connections that never said who they are', async () => {
+    const { token } = await two();
+    for (let n = 0; n < 12; n += 1) await room().connect(new FakeSocket());
+    expect((await enter('Ann', token)).last('seat')!.seat).toBe('host');
+  });
+
+  it('writes "over" down only so many times', async () => {
+    const { host } = await two();
+    let writes = 0;
+    const { put } = state.storage;
+    state.storage.put = (key, value) => ((writes += 1), put(key, value));
+    for (let n = 0; n < 100; n += 1) await say(host, { type: 'over', over: n % 2 === 0 });
+    expect(writes).toBe(20);
   });
 });
 
@@ -265,6 +281,21 @@ describe('the relay', () => {
     await checkRelay(env, now);
     expect(await giveRelay(env, now)).not.toBeNull();
     expect(await giveRelay(env, now)).toBeNull();
+  });
+
+  it('takes back the others when one cannot be, and tries that one again', async () => {
+    const env = relayEnv();
+    const cf = cloudflare();
+    await checkRelay(env, now);
+    await giveRelay(env, now);
+    await giveRelay(env, now);
+    cf.days = { '2027-01-20': RELAY.per31Days };
+    cf.stuck = 'user1';
+    await expect(checkRelay(env, now)).rejects.toThrow(/not taken back/);
+    expect(cf.revoked).toEqual(['user2']);
+    cf.stuck = '';
+    await checkRelay(env, now);
+    expect(cf.revoked).toEqual(['user2', 'user1']);
   });
 
   it('takes back the access of whoever uses it for more than video, and everyone’s past the cap', async () => {

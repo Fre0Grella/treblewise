@@ -20,6 +20,7 @@ export interface SeatName {
   name: string;
 }
 
+/** `seat` in a match someone else scored: which of its players is the reader. */
 export interface MatchUpload {
   updatedAt: number;
   names: SeatName[];
@@ -32,7 +33,25 @@ export interface SyncPage {
   /** There is more right now. */
   more: boolean;
   players: { id: string; name: string; deleted: boolean }[];
-  matches: ({ id: string; deleted: true } | ({ id: string; deleted: false } & MatchUpload))[];
+  matches: ({ id: string; deleted: true } | ({ id: string; deleted: false; seat?: string } & MatchUpload))[];
+  /** Matches that others scored, waiting for this player's answer. */
+  waiting: number;
+}
+
+/** What to do with the matches someone else scores with me in them. */
+export type Rule = 'ask' | 'always' | 'blocked';
+
+export interface People {
+  /** The accounts linked with this one. `playerId`: who they are in my list, if they are in it. */
+  contacts: { id: string; name: string; rule: Rule; playerId: string | null }[];
+  waiting: { id: string; at: number; by: string; names: string[] }[];
+}
+
+/** What a code was. Not `linked` yet: a friend's, and which of my players they are must be said. */
+export interface CodeUsed {
+  kind: 'claim' | 'friend';
+  name: string;
+  linked: boolean;
 }
 
 /** Why the server did not do it. */
@@ -45,4 +64,6 @@ export type AccountRefusal =
   | 'full'
   /** The day's budget is spent, or too many requests: try later. */
   | 'later'
+  /** The code is wrong, used or too old, or does not fit. */
+  | 'bad_code'
   | 'bad_request';

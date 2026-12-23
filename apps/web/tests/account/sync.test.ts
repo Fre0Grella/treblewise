@@ -149,7 +149,7 @@ describe('the account', () => {
     const luca = (await laptop.db.listProfiles()).find(({ name }) => name === 'Luca')!;
     await laptop.db.putProfile({ ...luca, name: 'Luca B' });
     await laptop.db.deleteMatch('a');
-    await laptop.account.forgetMatch('a', 'a');
+    await laptop.account.forgetMatch(match('a', []));
     await phone.account.sync();
     expect(await phone.seen()).toEqual([
       { id: 'b', updatedAt: 20, darts: 3, who: 'Marco,(Anna Rossi)' },
@@ -173,7 +173,7 @@ describe('the account', () => {
       phone.requests = cut;
       await phone.account.finish({ id: 'marco' }, []);
       phone.requests = Infinity;
-      if (phone.state.setup) await phone.account.finish({ id: (await phone.ids()).Marco! }, []);
+      if (phone.state.setup) await phone.account.finish({ id: 'marco' }, []); // the screen still shows the old id
       else await phone.account.sync();
       const laptop = await device();
       await laptop.signIn(`cut${cut}`);
@@ -212,6 +212,64 @@ describe('the account', () => {
     await tablet.account.finish({ id: bob.state.account!.playerId }, []);
     expect(await tablet.seen()).toEqual([{ id: 'o', updatedAt: 10, darts: 2, who: '(Guest),Bob' }]);
     expect((await tablet.db.getMatch('o'))!.online).toMatchObject({ me: bob.state.account!.playerId, seat: 'guest' });
+  });
+
+  it('brings a claimed player their matches as their own, corrections included', async () => {
+    const phone = await phoneWithHistory();
+    await phone.signIn('marco');
+    await phone.account.finish({ id: 'marco' }, []);
+    const luca = await device();
+    await luca.signIn('luca');
+    await luca.account.finish({ name: 'Luca B' }, []);
+    const code = (await phone.account.makeCode((await phone.ids()).Luca))!;
+    expect(await luca.account.useCode(code)).toMatchObject({ kind: 'claim', name: 'Marco', linked: true });
+    await luca.account.sync();
+    const me = luca.state.account!.playerId;
+    expect((await luca.db.getMatch('a'))!.config.players).toMatchObject([{ name: 'Marco' }, { id: me, name: 'Luca' }]);
+
+    const a = (await phone.db.getMatch('a'))!;
+    await phone.db.putMatch({ ...a, updatedAt: 30, events: [dart('d', 19), a.events[1]!] });
+    await phone.account.sync();
+    await luca.account.sync();
+    const corrected = (await luca.db.getMatch('a'))!;
+    expect(corrected).toMatchObject({ updatedAt: 30, events: [{ hit: { sector: 19 } }, {}] });
+    expect(corrected.config.players[1]!.id).toBe(me);
+    expect(luca.state.trouble).toBeNull();
+  });
+
+  it('mixes nothing when someone else has signed in on this browser', async () => {
+    const phone = await phoneWithHistory();
+    await phone.signIn('marco');
+    await phone.account.finish({ id: 'marco' }, []);
+    const record = phone.state.account!;
+    await phone.signIn('luca'); // the account screen is open and asks who they are
+    await phone.db.saveSetting('account', record); // while a sync of before goes on
+    await phone.db.putMatch(match('new', [{ id: record.playerId, name: 'Marco' }]));
+    await phone.account.sync();
+    expect(phone.state.trouble).toBe('signed_out');
+    expect((await env.DB.prepare("SELECT id FROM matches WHERE id = 'new'").all()).results).toEqual([]);
+  });
+
+  it('adds a new name once, however often it is tried, and says when signing out did not work', async () => {
+    const phone = await phoneWithHistory();
+    await phone.signIn('marco');
+    phone.requests = 0;
+    await phone.account.finish({ name: 'Zoe' }, []);
+    await phone.account.finish({ name: 'Zoe' }, []);
+    phone.requests = Infinity;
+    await phone.account.finish({ name: 'Zoe' }, []);
+    expect((await phone.db.listProfiles()).filter(({ name }) => name === 'Zoe')).toHaveLength(1);
+    phone.requests = 0;
+    expect(await phone.account.signOut()).toBe(false);
+    expect(phone.state.account).not.toBeNull();
+  });
+
+  it('sends the matches even when a player cannot be', async () => {
+    const phone = await phoneWithHistory();
+    await phone.db.putProfile(profile({ id: 'long', name: 'x'.repeat(201) }));
+    await phone.signIn('marco');
+    await phone.account.finish({ id: 'marco' }, []);
+    expect((await env.DB.prepare('SELECT id FROM matches').all()).results).toHaveLength(2);
   });
 
   it('leaves the device as it is on signing out or deleting the account', async () => {

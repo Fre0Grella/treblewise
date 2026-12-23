@@ -5,7 +5,7 @@ import { nextTick } from 'vue';
 
 import { OFF } from '@/online/session.js';
 import type { OnlineMatch } from '@/online/copy.js';
-import { useMatchesStore, useOnlineStore, useSettingsStore } from '@/store/stores.js';
+import { useMatchesStore, useOnlineStore, useSettingsStore, useVideoStore } from '@/store/stores.js';
 import { renderAt } from '../support/renderAt.js';
 
 const config: GameConfig = {
@@ -76,5 +76,23 @@ describe('playing online', () => {
     });
     expect(screen.getByText('Bob')).toBeDefined();
     expect(screen.queryByRole('button', { name: /new player|guest/i })).toBeNull();
+  });
+
+  it('does not leave from a tab whose match is open in another', async () => {
+    await renderAt('/online', () => playing(['a']));
+    expect(screen.queryByRole('button', { name: /leave/i })).not.toBeNull();
+    useOnlineStore().$patch({ refused: 'elsewhere', friend: null } as never);
+    await nextTick();
+    expect(screen.queryByRole('button', { name: /leave|cancel/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /here/i })).toBeDefined();
+  });
+
+  it('hides the camera on a screen without its button', async () => {
+    const { router } = await renderAt('/online', () => playing([]));
+    const hide = vi.spyOn(useVideoStore(), 'hide');
+    await router.push('/game');
+    expect(hide).not.toHaveBeenCalled();
+    await router.push('/lobby');
+    expect(hide).toHaveBeenCalled();
   });
 });

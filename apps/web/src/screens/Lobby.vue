@@ -29,7 +29,7 @@ import ScreenShell from '../components/ui/ScreenShell.vue';
 import { gameName } from '../game/modeView.js';
 import { fill, useStrings } from '../i18n/index.js';
 import { PATHS } from '../router/paths.js';
-import { useLobbyStore, useMatchesStore, useOnlineStore, useSettingsStore } from '../store/stores.js';
+import { useAccountStore, useLobbyStore, useMatchesStore, useOnlineStore, useSettingsStore } from '../store/stores.js';
 
 interface Entry {
   id: LobbyArtKind;
@@ -44,6 +44,7 @@ const lobby = useLobbyStore();
 const matches = useMatchesStore();
 const settings = useSettingsStore();
 const online = useOnlineStore();
+const account = useAccountStore();
 
 const confirmLeave = ref(false);
 const selectedId = ref<LobbyArtKind | null>(null);
@@ -121,7 +122,7 @@ const entries = computed<Entry[]>(() => [
   { id: 'review', label: t.review.open, description: t.lobby.describe.review, run: () => go(PATHS.review) },
   { id: 'history', label: t.lobby.history, description: t.lobby.describe.history, run: () => go(PATHS.history) },
   { id: 'stats', label: t.lobby.stats, description: t.lobby.describe.stats, run: () => go(PATHS.stats) },
-  { id: 'account', label: t.account.title, description: t.lobby.describe.account, run: () => go(PATHS.account) },
+  { id: 'account', label: account.waiting ? `${t.account.title} (${account.waiting})` : t.account.title, description: t.lobby.describe.account, run: () => go(PATHS.account) },
   {
     id: 'leave',
     label: t.lobby.leave,

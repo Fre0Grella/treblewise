@@ -9,11 +9,11 @@
  * cannot empty the account.
  */
 
-import type { Account, AccountRefusal, SyncPage } from '@treblewise/core';
+import type { Account, AccountRefusal, CodeUsed, People, Rule, SyncPage } from '@treblewise/core';
 
-import { renamed } from '../online/copy.js';
+import { withIds } from '../online/copy.js';
 import { deleteMatch, deleteProfile, getMatch, listMatches, listProfiles, loadSettings, mergeIn, putProfile, replaceIds, saveSetting, type Profile } from '../storage/db.js';
-import type { AccountRecord } from '../storage/types.js';
+import type { AccountRecord, StoredMatch } from '../storage/types.js';
 import type { Slice } from '../store/slice.js';
 import { fromWire, localId, serverId, toWire } from './wire.js';
 
@@ -28,6 +28,10 @@ export interface AccountState {
   /** Why the last sync stopped. */
   trouble: SyncTrouble | null;
   lastSync: number | null;
+  /** Matches someone else scored, waiting for my answer. */
+  waiting: number;
+  /** The linked accounts, read on the account screen. */
+  people: People | null;
 }
 
 export interface Setup {
@@ -38,7 +42,7 @@ export interface Setup {
   twins: { local: Profile; remote: { id: string; name: string } }[];
 }
 
-export const NO_ACCOUNT: AccountState = { account: null, setup: null, syncing: false, trouble: null, lastSync: null };
+export const NO_ACCOUNT: AccountState = { account: null, setup: null, syncing: false, trouble: null, lastSync: null, waiting: 0, people: null };
 
 export interface AccountDeps {
   fetch(path: string, init?: RequestInit): Promise<Response>;
@@ -104,7 +108,7 @@ export function createAccount(state: Slice<AccountState>, deps: AccountDeps) {
       ids[id] = clash ? crypto.randomUUID() : to;
     }
     if (Object.keys(ids).length) {
-      await replaceIds(ids, renamed);
+      await replaceIds(ids, withIds);
       await deps.changed();
     }
     return ids;
@@ -134,13 +138,14 @@ export function createAccount(state: Slice<AccountState>, deps: AccountDeps) {
           delete mine.matches[localId(match.id)];
           continue;
         }
-        const arrived = await fromWire(match.id, match, here);
+        const arrived = await fromWire(match.id, match, mine.playerId, here);
         if (!arrived) continue;
         if (!mine.gone.matches.includes(match.id)) await mergeIn([arrived], []);
         mine.matches[arrived.id] = arrived.updatedAt;
       }
       mine.since = page.seq;
       more = page.more;
+      state.set({ waiting: page.waiting });
       await keep({ ...mine });
       if (page.players.length || page.matches.length) await deps.changed();
     }
@@ -159,19 +164,21 @@ export function createAccount(state: Slice<AccountState>, deps: AccountDeps) {
         await done(answer);
       }
     }
+    // Another account on this device scored it, or it cannot be sent: it stays here, and the others go on.
+    const send = (path: string, body: object) =>
+      call<{ seq?: number }>('PUT', path, body).catch((error: unknown) => {
+        if (error instanceof Refused && (error.why === 'not_yours' || error.why === 'bad_request')) return {};
+        throw error;
+      });
     for (const { id, name } of await listProfiles()) {
       if (mine.players[id] === name) continue;
-      const answer = await call<{ seq?: number }>('PUT', `/api/players/${id}`, { name });
+      const answer = await send(`/api/players/${id}`, { name });
       mine.players[id] = name;
       await done(answer);
     }
     for (const match of await listMatches()) {
       if (!match.finished || mine.matches[match.id] === match.updatedAt) continue;
-      const answer = await call<{ seq?: number }>('PUT', `/api/matches/${encodeURIComponent(serverId(match))}`, await toWire(match)).catch((error: unknown) => {
-        // Another account on this device scored it, or it cannot be sent: it stays here, and the others go on.
-        if (error instanceof Refused && (error.why === 'not_yours' || error.why === 'bad_request')) return {};
-        throw error;
-      });
+      const answer = await send(`/api/matches/${encodeURIComponent(serverId(match, mine.id))}`, await toWire(match));
       mine.matches[match.id] = match.updatedAt;
       await done(answer);
     }
@@ -187,6 +194,8 @@ export function createAccount(state: Slice<AccountState>, deps: AccountDeps) {
     if (!mine) return;
     state.set({ syncing: true });
     try {
+      // Someone else may have signed in on this browser: nothing of theirs and mine may mix.
+      if ((await call<Account>('GET', '/api/account')).id !== mine.id) throw new Refused('signed_out');
       await newIds();
       await pull(mine);
       await push(mine);
@@ -208,20 +217,41 @@ export function createAccount(state: Slice<AccountState>, deps: AccountDeps) {
   const sync = () => alone(run);
 
   /** Something was deleted by the player: the account is told, now or later. */
-  const forget = (kind: 'matches' | 'players', id: string, onServer = id) =>
+  const forget = (kind: 'matches' | 'players', id: string, onServer: (account: string) => string = () => id) =>
     alone(async () => {
       const mine = await record();
       if (!mine || !Object.hasOwn(mine[kind], id)) return;
       delete mine[kind][id];
-      await keep({ ...mine, gone: { ...mine.gone, [kind]: [...mine.gone[kind], onServer] } });
+      await keep({ ...mine, gone: { ...mine.gone, [kind]: [...mine.gone[kind], onServer(mine.id)] } });
     }).then(sync);
+
+  async function readPeople(): Promise<void> {
+    state.set({ people: await call<People>('GET', '/api/people') });
+  }
+  /** Does it, then shows how things stand; null when it was refused or could not be asked. */
+  async function told<T>(method: string, path: string, body: object): Promise<T | null> {
+    try {
+      const said = await call<T>(method, path, body);
+      await readPeople();
+      void sync();
+      return said;
+    } catch {
+      return null;
+    }
+  }
 
   return {
     sync,
+    readPeople: () => readPeople().catch(() => undefined),
+    /** A code to give: with a player, for their past and future matches; without, to be linked in someone's list. */
+    makeCode: async (playerId?: string) => (await told<{ code: string }>('POST', '/api/codes', { playerId }))?.code ?? null,
+    useCode: (code: string, playerId?: string) => told<CodeUsed>('POST', `/api/codes/${encodeURIComponent(code)}`, { playerId }),
+    answer: (match: string, say: 'accept' | 'always' | 'refuse') => told('POST', `/api/matches/${encodeURIComponent(match)}/answer`, { say }),
+    setRule: (id: string, rule: Rule) => told('PUT', `/api/people/${id}`, { rule }),
     recall: async () => {
       if (await record()) await sync();
     },
-    forgetMatch: (id: string, onServer: string) => forget('matches', id, onServer),
+    forgetMatch: (match: StoredMatch) => forget('matches', match.id, (account) => serverId(match, account)),
     forgetPlayer: (id: string) => forget('players', id),
 
     /** On the account screen: who is signed in, and whether this device still has to say who is who. */
@@ -257,33 +287,34 @@ export function createAccount(state: Slice<AccountState>, deps: AccountDeps) {
         if (!setup) return;
         const { account, twins, players } = setup;
         const ids = await newIds(Object.fromEntries(twins.filter(({ local }) => same.includes(local.id)).map(({ local, remote }) => [local.id, remote.id])));
-        const profiles = await listProfiles();
-        let mine: { id: string; name: string };
-        if ('name' in me) {
-          const profile: Profile = { id: crypto.randomUUID(), name: me.name.trim() || 'Player', createdAt: Date.now(), lastPlayedAt: null };
-          await putProfile(profile);
-          mine = profile;
-        } else {
-          const id = ids[me.id] ?? me.id;
-          mine = [...profiles, ...players].find((one) => one.id === id)!;
-        }
+        const [profiles, { replacedIds }] = await Promise.all([listProfiles(), loadSettings()]);
+        const added: Profile | null = 'name' in me ? { id: crypto.randomUUID(), name: me.name.trim() || 'Player', createdAt: Date.now(), lastPlayedAt: null } : null;
+        // A first try that was cut has already changed the ids that the screen shows.
+        const idOf = (id: string) => ids[id] ?? replacedIds[id] ?? id;
+        const mine = added ?? [...profiles, ...players].find((one) => one.id === idOf((me as { id: string }).id))!;
         try {
           await call('PUT', '/api/account', { name: mine.name, playerId: mine.id });
         } catch (error) {
           state.set({ trouble: error instanceof Refused && error.why === 'later' ? 'later' : 'offline' });
           return; // asked again next time; the new ids stay, and do no harm
         }
+        if (added) await putProfile(added);
         await keep({ id: account.id, email: account.email, name: mine.name, playerId: mine.id, since: 0, matches: {}, players: {}, gone: { matches: [], players: [] } });
         state.set({ setup: null });
       }).then(sync);
     },
 
-    /** The device keeps its matches and players. */
+    /** The device keeps its matches and players. False when the server could not be asked: only it can end the session. */
     signOut: () =>
       alone(async () => {
-        await call('POST', '/auth/logout').catch(() => undefined);
+        try {
+          await call('POST', '/auth/logout');
+        } catch (error) {
+          if (!(error instanceof Refused) || error.why !== 'signed_out') return false;
+        }
         await keep(null);
         state.set({ ...NO_ACCOUNT });
+        return true;
       }),
 
     /** Erases the account and its copy; false when the server could not be asked. This device keeps its own. */

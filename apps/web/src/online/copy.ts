@@ -82,6 +82,13 @@ export function renamed(config: GameConfig, player: (was: PlayerConfig) => Playe
   return next;
 }
 
+/** A match with its players' ids changed. Guests keep theirs. */
+export const withIds = <T extends StoredMatch>(match: T, idOf: (id: string) => string): T => ({
+  ...match,
+  config: renamed(match.config, (was) => (was.temporary ? was : { ...was, id: idOf(was.id) })),
+  ...(match.online ? { online: { ...match.online, me: idOf(match.online.me) } } : {}),
+});
+
 /** This copy as it travels: the players named by their seats. */
 export function toMessage(match: OnlineMatch, sync?: string): MatchMessage {
   const { me, seat, n } = match.online;

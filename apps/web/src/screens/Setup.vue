@@ -413,6 +413,7 @@ const who = computed(() => {
               v-focus
               :aria-label="adding === 'profile' ? t.setup.newProfile : t.setup.addGuest"
               :placeholder="adding === 'profile' ? t.setup.namePlaceholder : t.setup.guest"
+              maxlength="40"
               @keydown.enter="submitDraft"
             />
             <button type="button" class="btn-primary" @click="submitDraft">
@@ -433,6 +434,7 @@ const who = computed(() => {
                   <input
                     :aria-label="`${t.setup.playerName} ${profile.name}`"
                     :value="drafts[profile.id] ?? profile.name"
+                    maxlength="40"
                     @input="drafts = { ...drafts, [profile.id]: ($event.target as HTMLInputElement).value }"
                     @blur="commitDraft(profile.id)"
                     @keydown.enter="($event.target as HTMLInputElement).blur()"

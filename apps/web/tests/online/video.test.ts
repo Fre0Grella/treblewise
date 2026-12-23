@@ -135,6 +135,18 @@ describe('the video of an online match', () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
+  it('turns the camera and the microphone off at once, even when the connection never answers', async () => {
+    const { host, states } = pair(hour);
+    await host.toggleCamera();
+    await host.toggleMic();
+    await settle();
+    const { camera, mic } = states()[0]!;
+    for (const { sender } of calls[0]!.places) sender.replaceTrack = () => new Promise(() => undefined);
+    host.hide();
+    for (const stream of [camera!, mic!]) expect(stream.getTracks()[0]!.stop).toHaveBeenCalled();
+    expect(states()[0]).toMatchObject({ camera: null, mic: null });
+  });
+
   it('turns off a camera that was allowed only after the end', async () => {
     const { host, states } = pair(hour);
     const late = track('video');

@@ -12,7 +12,6 @@ import { defineStore } from 'pinia';
 import { computed, watch } from 'vue';
 
 import { createAccount, NO_ACCOUNT, type AccountState } from '../account/sync.js';
-import { serverId } from '../account/wire.js';
 import { hookUpCaller } from '../caller/hookup.js';
 import { playBust } from '../caller/sounds.js';
 import { withFriend } from '../online/copy.js';
@@ -67,7 +66,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
 export const usePlayersStore = defineStore('players', () => {
   const state = refsOf<PlayersState>({ profiles: [], sessionGuests: [] });
-  const players = createPlayers(refSlice(state), () => useAccountStore().account !== null);
+  const players = createPlayers(refSlice(state), () => useAccountStore().account !== null || Object.keys(useSettingsStore().settings.replacedIds).length > 0);
   return {
     ...state,
     ...players,
@@ -113,7 +112,7 @@ export const useMatchesStore = defineStore('matches', () => {
     async remove(id: string) {
       const match = await getMatch(id);
       await matches.remove(id);
-      if (match) void useAccountStore().forgetMatch(id, serverId(match));
+      if (match) void useAccountStore().forgetMatch(match);
     },
     refreshHistory: matches.refreshHistory,
     /** Whether the dart bust its visit, for the game to play the bust; null when there was no throw. */
@@ -169,7 +168,7 @@ export const useAccountStore = defineStore('account', () => {
       const { match } = useMatchesStore();
       return `${match?.finished ? match.updatedAt : ''} ${usePlayersStore().profiles.map(({ id, name }) => id + name).join()}`;
     },
-    () => state.account.value && !state.syncing.value && void account.sync(),
+    () => state.account.value && void account.sync(),
   );
   return { ...state, ...account };
 });

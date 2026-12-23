@@ -8,7 +8,7 @@
 
 import { isPlayable } from '@treblewise/core';
 
-import { renamed } from '../online/copy.js';
+import { withIds } from '../online/copy.js';
 import { listMatches, listProfiles, loadSettings, mergeIn, saveSetting } from './db.js';
 import { DEFAULT_SETTINGS, type Profile, type Settings, type StoredMatch } from './types.js';
 
@@ -75,11 +75,7 @@ export async function loadBackup(text: string): Promise<Loaded | null> {
   // Made before this device's players got new ids: the file still has the old ones.
   const { replacedIds } = await loadSettings();
   const idOf = (id: string) => (Object.hasOwn(replacedIds, id) ? replacedIds[id]! : id);
-  const matches = all.filter(isStoredMatch).map((match) => ({
-    ...match,
-    config: renamed(match.config, (was) => (was.temporary ? was : { ...was, id: idOf(was.id) })),
-    ...(match.online ? { online: { ...match.online, me: idOf(match.online.me) } } : {}),
-  }));
+  const matches = all.filter(isStoredMatch).map((match) => withIds(match, idOf));
   const profiles = Array.isArray(file.profiles) ? file.profiles.filter(isProfile).map((profile) => ({ ...profile, id: idOf(profile.id) })) : [];
   const added = await mergeIn(matches, profiles);
 

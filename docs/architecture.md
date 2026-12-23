@@ -25,8 +25,7 @@ and correct, with manual entry good enough to be the whole product.
 1–8 players or teams at one board; a spoken caller; checkout routes; statistics;
 one device, or a phone as the camera of a laptop.
 
-**Not today:** bot opponents, sharing a match between two accounts, native
-apps, soft-tip boards.
+**Not today:** bot opponents, native apps, soft-tip boards.
 
 **Free, with no limits, and staying that way:** scoring, camera autoscoring,
 every game, statistics on your device, and online matches with a friend.
@@ -113,7 +112,7 @@ flowchart TB
 | `apps/web/storage` | The only code that touches IndexedDB | [Storage](#storage) |
 | `apps/web/contribute`, `apps/contributions` | Sends labelled photos to train on | [Photo contributions](design/photo-contributions.md) |
 | `apps/web/online`, `apps/api` | A match with a friend at another board: two equal copies, and the room between them | [Remote matches](design/remote-matches.md) |
-| `apps/web/account`, `apps/api` | Sign-in, and the same finished matches on all of a player's devices | [Accounts and sync](design/accounts-and-sync.md) |
+| `apps/web/account`, `apps/api` | Sign-in, the same finished matches on all of a player's devices, and matches shared between accounts | [Accounts and sync](design/accounts-and-sync.md) |
 | `ml/` | Trains, evaluates and exports the tip model | [ml/README](../ml/README.md) |
 
 ## 6. Runtime

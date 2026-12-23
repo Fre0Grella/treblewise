@@ -11,6 +11,7 @@ rooms opened and the video relayed, so the Worker stays in the free tier.
 | `src/index.ts` | Routes, limits, room codes |
 | `src/room.ts` | One room |
 | `src/accounts.ts` | Sign-in with Google, and each account's matches and players |
+| `src/people.ts` | Linking a player to their own account, and shared matches |
 | `src/relay.ts` | The video relay, and the limit that keeps it free |
 | `packages/core/src/online.ts` | The messages, shared with the app |
 

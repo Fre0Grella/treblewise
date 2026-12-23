@@ -238,8 +238,8 @@ export function createVideo(state: Slice<VideoState>, deps: VideoDeps) {
     const on = state.get()[what];
     if (on) {
       state.set({ [what]: null });
+      stop(on); // first: what follows may wait for a connection that is gone
       await changed();
-      stop(on);
       return;
     }
     if (waiting[what]) return;
@@ -303,6 +303,12 @@ export function createVideo(state: Slice<VideoState>, deps: VideoDeps) {
         clearTimeout(timer);
         await start();
       }
+    },
+
+    /** Off to a screen that does not show them: camera and microphone off, the call goes on. */
+    hide() {
+      ends += 1;
+      for (const what of ['camera', 'mic'] as const) if (state.get()[what]) void toggle(what);
     },
 
     /** Done with the room: camera and microphone off. */

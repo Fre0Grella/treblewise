@@ -48,13 +48,13 @@ function idFor(name: string, profiles: readonly Profile[]): string {
   return id;
 }
 
-export function createPlayers(state: Slice<PlayersState>, signedIn: () => boolean = () => false): PlayersActions {
+export function createPlayers(state: Slice<PlayersState>, randomIds: () => boolean = () => false): PlayersActions {
   return {
     async createProfile(name) {
       const trimmed = name.trim() || 'Player';
       const profile: Profile = {
-        // In an account two people may have the same name (account/sync.ts).
-        id: signedIn() ? crypto.randomUUID() : idFor(trimmed, state.get().profiles),
+        // In an account two people may have the same name, and an old id leads to whoever had it (account/sync.ts).
+        id: randomIds() ? crypto.randomUUID() : idFor(trimmed, state.get().profiles),
         name: trimmed,
         createdAt: Date.now(),
         lastPlayedAt: null,

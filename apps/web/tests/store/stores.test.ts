@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia';
 
 import { caller } from '@/caller/caller.js';
 import { strings } from '@/i18n/index.js';
-import { useMatchesStore, useSettingsStore } from '@/store/stores.js';
+import { useMatchesStore, usePlayersStore, useSettingsStore } from '@/store/stores.js';
 
 const config = {
   startScore: 501,
@@ -118,4 +118,11 @@ describe('the settings store', () => {
     settings.setExposure(-1);
     expect(settings.settings.calibration?.referenceVersion).toBe(2);
   });
+});
+
+it('never gives a new player the id someone had before an account', async () => {
+  setActivePinia(createPinia());
+  const settings = useSettingsStore();
+  settings.settings = { ...settings.settings, replacedIds: { marco: 'random' } }; // signed out since
+  expect((await usePlayersStore().createProfile('Marco')).id).not.toBe('marco');
 });

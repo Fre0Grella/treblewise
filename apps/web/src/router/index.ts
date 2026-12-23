@@ -7,7 +7,7 @@
 
 import { createRouter, createWebHistory, type RouterHistory, type RouteRecordRaw } from 'vue-router';
 
-import { useMatchesStore } from '../store/stores.js';
+import { useMatchesStore, useOnlineStore, useVideoStore } from '../store/stores.js';
 import { PATHS, pathForOldHash, type RouteName } from './paths.js';
 
 const SCREENS: Record<RouteName, () => Promise<unknown>> = {
@@ -50,6 +50,13 @@ export function createAppRouter(history: RouterHistory = createWebHistory(import
   router.beforeEach((to) => {
     if (to.name === 'game' && !useMatchesStore().match) return PATHS.setup;
     return true;
+  });
+
+  // The camera and the microphone are on only where their buttons are, or on the way there with the friend.
+  router.afterEach((to) => {
+    const { room } = useOnlineStore();
+    if (!room || to.name === 'online' || (room.seat && (to.name === 'setup' || to.name === 'game'))) return;
+    useVideoStore().hide();
   });
 
   return router;

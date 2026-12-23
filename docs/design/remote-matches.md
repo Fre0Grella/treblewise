@@ -204,6 +204,7 @@ this changed during the call without a drop.
 
 ### Room guard
 
+A player may send 600 messages in ten minutes, over all their connections.
 At most 1,000 new rooms a day, about a quarter of the daily limit. The rest
 stays free for the other projects. Past it, the app says to try again tomorrow;
 matches already open go on.

@@ -9,6 +9,7 @@
 import { MAX_MATCH_BODY, type Account, type AccountRefusal, type MatchUpload, type SyncPage } from '@treblewise/core';
 
 import { spend, type Db } from './budget.js';
+import { answer, leaveOthers, makeCode, people, setRule, spread, STATE, useCode } from './people.js';
 
 export interface AccountsEnv {
   DB: Db;
@@ -22,11 +23,17 @@ export interface AccountsEnv {
 export const LIMITS = {
   /** About eight years of play. */
   accountBytes: 20_000_000,
-  /** No new accounts past this: the free database holds 500 MB. */
+  /** Nothing new past this: the free database holds 500 MB. */
   allBytes: 400_000_000,
   accountsPerDay: 200,
   /** About ten rows each, of the 100,000 a day that all the projects share. */
   writesPerDay: 4000,
+  /** One account's share, reads included, so it cannot use up everyone's day. */
+  callsPerDay: 2000,
+  /** Codes one account tries: a claim rewrites all of a player's matches. */
+  codesPerDay: 30,
+  /** Players and teams of a match: the app stops at 8 and 4. */
+  names: 20,
   players: 500,
   pageMatches: 40,
   pageBytes: 1_000_000,
@@ -98,8 +105,9 @@ export async function signIn(request: Request, env: AccountsEnv): Promise<Respon
   const now = Date.now();
   let account = await env.DB.prepare('UPDATE accounts SET email = ?2 WHERE google_sub = ?1 RETURNING id').bind(who.sub, who.email).first<{ id: string }>();
   if (!account) {
-    const all = await env.DB.prepare('SELECT COALESCE(SUM(bytes), 0) AS bytes FROM accounts').first<{ bytes: number }>();
-    if (!all || all.bytes >= LIMITS.allBytes || !(await spend(env.DB, 'accounts', LIMITS.accountsPerDay))) return failed('full');
+    // The per-account counts of days gone by.
+    const { meta } = await env.DB.prepare("DELETE FROM spent WHERE day < ?1 AND what LIKE '%:%' RETURNING day").bind(new Date(now).toISOString().slice(0, 10)).all();
+    if (meta.size_after >= LIMITS.allBytes || !(await spend(env.DB, 'accounts', LIMITS.accountsPerDay))) return failed('full');
     account = await env.DB
       .prepare('INSERT INTO accounts (id, google_sub, email, created_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (google_sub) DO UPDATE SET email = ?3 RETURNING id')
       .bind(crypto.randomUUID(), who.sub, who.email, now)
@@ -125,9 +133,9 @@ function claims(token: string | undefined): { aud?: unknown; sub?: unknown; emai
 /** Every route that needs a session. Null when the address is none of them. */
 export async function accountRoute(request: Request, env: AccountsEnv): Promise<Response | null> {
   const { pathname, searchParams } = new URL(request.url);
-  const [, what, id, rest] = /^\/(auth\/logout|api\/(?:account|sync|matches|players))(?:\/([^/]+))?(\/.*)?$/.exec(pathname) ?? [];
-  const route = `${request.method} ${what}${id ? '/:id' : ''}`;
-  if (!what || rest || !ROUTES.has(route)) return null;
+  const [, what, id, rest] = /^\/(auth\/logout|api\/(?:account|sync|matches|players|people|codes))(?:\/([^/]+))?(\/.*)?$/.exec(pathname) ?? [];
+  const route = `${request.method} ${what}${id ? '/:id' : ''}${rest ?? ''}`;
+  if (!ROUTES.has(route)) return null;
   // Another site's page cannot act for the player; the cookie's SameSite says the same to older browsers.
   const site = request.headers.get('sec-fetch-site');
   if (request.method !== 'GET' && site && site !== 'same-origin') return refuse(403, 'bad_request');
@@ -143,7 +151,7 @@ export async function accountRoute(request: Request, env: AccountsEnv): Promise<
     .bind(hash, Date.now())
     .first<Me>();
   if (!me) return refuse(401, 'signed_out');
-  if (!(await env.SYNC.limit({ key: me.id })).success) return refuse(429, 'later');
+  if (!(await env.SYNC.limit({ key: me.id })).success || !(await spend(env.DB, `calls:${me.id}`, LIMITS.callsPerDay))) return refuse(429, 'later');
 
   switch (route) {
     case 'POST auth/logout':
@@ -154,25 +162,46 @@ export async function accountRoute(request: Request, env: AccountsEnv): Promise<
     case 'DELETE api/account':
       await erase(env.DB, me.id);
       return signedOut();
+    case 'GET api/people':
+      return Response.json(await people(env.DB, me.id));
     case 'GET api/sync':
       return Response.json(await changes(env.DB, me.id, Math.max(0, Math.trunc(Number(searchParams.get('since')) || 0))));
   }
 
   // What is left writes.
   if (id !== undefined && !text(id, 100)) return refuse(400, 'bad_request');
-  const body = request.method === 'PUT' ? await read(request) : {};
+  const body = request.method === 'DELETE' ? {} : await read(request);
   if (!body) return refuse(400, 'bad_request');
   if (!(await spend(env.DB, 'account-writes', LIMITS.writesPerDay))) return refuse(503, 'later');
   switch (route) {
     case 'PUT api/account':
       if (!text(body.name, 200) || !text(body.playerId, 100)) return refuse(400, 'bad_request');
-      await env.DB.prepare('UPDATE accounts SET name = ?2, player_id = ?3 WHERE id = ?1 RETURNING id').bind(me.id, body.name, body.playerId).first();
+      await env.DB
+        .prepare(
+          `UPDATE accounts SET name = ?2, player_id = ?3,
+             was = CASE WHEN player_id <> ?3 AND json_array_length(was) < 50 THEN json_insert(was, '$[#]', player_id) ELSE was END
+           WHERE id = ?1 RETURNING id`,
+        )
+        .bind(me.id, body.name, body.playerId).first();
       return Response.json({});
+    case 'POST api/codes': {
+      const made = await makeCode(env.DB, me.id, body.playerId);
+      return made ? Response.json(made) : refuse(409, 'bad_code');
+    }
+    case 'POST api/codes/:id': {
+      if (!(await spend(env.DB, `codes:${me.id}`, LIMITS.codesPerDay))) return refuse(429, 'later');
+      const used = await useCode(env.DB, me.id, id!, body.playerId);
+      return used ? Response.json(used) : refuse(404, 'bad_code');
+    }
+    case 'POST api/matches/:id/answer':
+      return (await answer(env.DB, me.id, id!, body.say)) ? Response.json({}) : refuse(400, 'bad_request');
+    case 'PUT api/people/:id':
+      return (await setRule(env.DB, me.id, id!, body.rule)) ? Response.json({}) : refuse(400, 'bad_request');
     case 'PUT api/players/:id':
       return putPlayer(env.DB, me.id, id!, body.name);
     case 'DELETE api/players/:id':
       return changed(env.DB, me.id, [
-        env.DB.prepare(`UPDATE players SET deleted = 1, name = '', seq = ${SEQ} WHERE account_id = ?1 AND id = ?2`).bind(me.id, id),
+        env.DB.prepare(`UPDATE players SET deleted = 1, name = '', linked = NULL, seq = ${SEQ} WHERE account_id = ?1 AND id = ?2`).bind(me.id, id),
       ]);
     case 'PUT api/matches/:id':
       return putMatch(env.DB, me, id!, body);
@@ -191,6 +220,11 @@ const ROUTES = new Set([
   'DELETE api/matches/:id',
   'PUT api/players/:id',
   'DELETE api/players/:id',
+  'GET api/people',
+  'PUT api/people/:id',
+  'POST api/codes',
+  'POST api/codes/:id',
+  'POST api/matches/:id/answer',
 ]);
 
 interface Me {
@@ -231,7 +265,7 @@ async function changed(db: Db, account: string, statements: ReturnType<Db['prepa
 
 async function putPlayer(db: Db, account: string, id: string, name: unknown): Promise<Response> {
   if (!text(name, 200)) return refuse(400, 'bad_request');
-  const count = await db.prepare('SELECT COUNT(*) AS n FROM players WHERE account_id = ?1 AND id <> ?2').bind(account, id).first<{ n: number }>();
+  const count = await db.prepare('SELECT COUNT(*) AS n FROM players WHERE account_id = ?1 AND id <> ?2 AND deleted = 0').bind(account, id).first<{ n: number }>();
   if (count!.n >= LIMITS.players) return refuse(413, 'full');
   return changed(db, account, [
     db
@@ -244,20 +278,26 @@ const isUpload = (value: Partial<MatchUpload>): value is MatchUpload =>
   Number.isSafeInteger(value.updatedAt) &&
   text(value.body, MAX_MATCH_BODY) &&
   Array.isArray(value.names) &&
-  value.names.length <= 100 &&
+  value.names.length <= LIMITS.names &&
   value.names.every((one: unknown) => typeof one === 'object' && one !== null && text((one as { id: unknown }).id, 100) && text((one as { name: unknown }).name, 200));
 
 async function putMatch(db: Db, me: Me, id: string, body: Partial<MatchUpload>): Promise<Response> {
   if (!isUpload(body)) return refuse(400, 'bad_request');
-  const stored = await db
+  const { results, meta } = await db
     .prepare(
       `SELECT scored_by, updated_at, size, EXISTS (SELECT 1 FROM history WHERE account_id = ?1 AND match_id = ?2 AND deleted = 0) AS mine
        FROM matches WHERE id = ?2`,
     )
     .bind(me.id, id)
-    .first<{ scored_by: string | null; updated_at: number; size: number; mine: number }>();
+    .all<{ scored_by: string | null; updated_at: number; size: number; mine: number }>();
+  const stored = results[0];
+  // Its scorer deleted their account. Who has it on a device gets it back in their history, as it is.
+  if (stored && !stored.scored_by && !stored.mine) {
+    return changed(db, me.id, [db.prepare(`INSERT INTO history (account_id, match_id, seq) VALUES (?1, ?2, ${SEQ}) ON CONFLICT DO UPDATE SET seq = excluded.seq, deleted = 0`).bind(me.id, id)]);
+  }
   if (stored && stored.scored_by !== me.id) return refuse(403, 'not_yours');
   if (stored?.mine && stored.updated_at >= body.updatedAt) return Response.json({}); // there already, as new or newer
+  if (meta.size_after >= LIMITS.allBytes) return refuse(503, 'later');
   const size = body.body.length;
   if (me.bytes - (stored?.size ?? 0) + size > LIMITS.accountBytes) return refuse(413, 'full');
   return changed(db, me.id, [
@@ -271,9 +311,14 @@ async function putMatch(db: Db, me: Me, id: string, body: Partial<MatchUpload>):
       .bind(me.id, id, body.updatedAt, size, body.body),
     db
       .prepare(
-        `INSERT INTO seats (match_id, id, name)
-         SELECT ?2, value ->> 'id', value ->> 'name' FROM json_each(?3) WHERE EXISTS (SELECT 1 FROM matches WHERE id = ?2 AND scored_by = ?1)
-         ON CONFLICT DO UPDATE SET name = excluded.name`,
+        // Whose seat it is, is settled the first time: linking a friend later does not send them the past.
+        `INSERT INTO seats (match_id, id, name, account_id, state)
+         SELECT ?2, value ->> 'id', value ->> 'name', linked, CASE WHEN linked IS NOT NULL THEN ${STATE} END
+         FROM json_each(?3)
+         LEFT JOIN players ON players.account_id = ?1 AND players.id = value ->> 'id' AND deleted = 0
+         LEFT JOIN contacts AS contact ON contact.account_id = linked AND contact.other_id = ?1
+         WHERE EXISTS (SELECT 1 FROM matches WHERE id = ?2 AND scored_by = ?1)
+         ON CONFLICT DO UPDATE SET name = excluded.name WHERE name <> excluded.name AND name <> 'Deleted player'`,
       )
       .bind(me.id, id, JSON.stringify(body.names)),
     db
@@ -283,6 +328,7 @@ async function putMatch(db: Db, me: Me, id: string, body: Partial<MatchUpload>):
          ON CONFLICT DO UPDATE SET seq = excluded.seq, deleted = 0`,
       )
       .bind(me.id, id),
+    ...spread(db, JSON.stringify([id]), me.id),
   ]);
 }
 
@@ -301,7 +347,7 @@ function deleteMatch(db: Db, account: string, id: string): Promise<Response> {
 /** What changed in the account after `since`, a page at a time. */
 async function changes(db: Db, account: string, since: number): Promise<SyncPage> {
   // One batch, so nothing slips in between the number and what it counts.
-  const [now, players, rows] = await db.batch<Record<string, unknown>>([
+  const [now, players, rows, waiting] = await db.batch<Record<string, unknown>>([
     db.prepare('SELECT seq FROM accounts WHERE id = ?1').bind(account),
     db.prepare('SELECT id, name, deleted FROM players WHERE account_id = ?1 AND seq > ?2').bind(account, since),
     db
@@ -310,6 +356,7 @@ async function changes(db: Db, account: string, since: number): Promise<SyncPage
          WHERE account_id = ?1 AND seq > ?2 ORDER BY seq LIMIT ?3`,
       )
       .bind(account, since, LIMITS.pageMatches),
+    db.prepare("SELECT COUNT(*) AS n FROM seats WHERE account_id = ?1 AND state = 'waiting'").bind(account),
   ]);
   const all = rows!.results as { id: string; seq: number; deleted: number; size: number | null }[];
   let bytes = 0;
@@ -317,20 +364,22 @@ async function changes(db: Db, account: string, since: number): Promise<SyncPage
   const more = page.length < all.length || all.length === LIMITS.pageMatches;
   const wanted = JSON.stringify(page.filter(({ deleted }) => !deleted).map(({ id }) => id));
   const [bodies, names] = await db.batch<Record<string, unknown>>([
-    db.prepare('SELECT id, updated_at, body FROM matches WHERE id IN (SELECT value FROM json_each(?1))').bind(wanted),
-    db.prepare('SELECT match_id, id, name FROM seats WHERE match_id IN (SELECT value FROM json_each(?1))').bind(wanted),
+    db.prepare('SELECT id, scored_by, updated_at, body FROM matches WHERE id IN (SELECT value FROM json_each(?1))').bind(wanted),
+    db.prepare('SELECT match_id, id, name, account_id FROM seats WHERE match_id IN (SELECT value FROM json_each(?1))').bind(wanted),
   ]);
   const matches = page.flatMap(({ id }): SyncPage['matches'] => {
-    const match = (bodies!.results as { id: string; updated_at: number; body: string }[]).find((one) => one.id === id);
+    const match = (bodies!.results as { id: string; scored_by: string | null; updated_at: number; body: string }[]).find((one) => one.id === id);
     if (!match) return [{ id, deleted: true }];
-    const seats = (names!.results as { match_id: string; id: string; name: string }[]).filter((one) => one.match_id === id);
-    return [{ id, deleted: false, updatedAt: match.updated_at, body: match.body, names: seats.map((one) => ({ id: one.id, name: one.name })) }];
+    const seats = (names!.results as { match_id: string; id: string; name: string; account_id: string | null }[]).filter((one) => one.match_id === id);
+    const seat = match.scored_by === account ? undefined : seats.find((one) => one.account_id === account)?.id;
+    return [{ id, deleted: false, ...(seat ? { seat } : {}), updatedAt: match.updated_at, body: match.body, names: seats.map((one) => ({ id: one.id, name: one.name })) }];
   });
   return {
     seq: more ? page.at(-1)!.seq : (now!.results[0]!.seq as number),
     more,
     players: (players!.results as { id: string; name: string; deleted: number }[]).map((one) => ({ ...one, deleted: one.deleted === 1 })),
     matches,
+    waiting: waiting!.results[0]!.n as number,
   };
 }
 
@@ -338,8 +387,15 @@ async function changes(db: Db, account: string, since: number): Promise<SyncPage
 async function erase(db: Db, account: string): Promise<void> {
   const alone = '(SELECT match_id FROM history AS h WHERE h.account_id = ?1 AND NOT EXISTS (SELECT 1 FROM history AS o WHERE o.match_id = h.match_id AND o.account_id <> ?1 AND o.deleted = 0))';
   await db.batch([
+    db
+      .prepare(
+        `UPDATE accounts SET bytes = bytes - (SELECT SUM(size) FROM matches WHERE scored_by = accounts.id AND id IN ${alone})
+         WHERE id IN (SELECT scored_by FROM matches WHERE id IN ${alone})`,
+      )
+      .bind(account),
     db.prepare(`DELETE FROM seats WHERE match_id IN ${alone}`).bind(account),
     db.prepare(`DELETE FROM matches WHERE id IN ${alone}`).bind(account),
+    ...leaveOthers(db, account),
     db.prepare('UPDATE matches SET scored_by = NULL WHERE scored_by = ?1').bind(account),
     ...['history', 'players', 'sessions'].map((table) => db.prepare(`DELETE FROM ${table} WHERE account_id = ?1`).bind(account)),
     db.prepare('DELETE FROM accounts WHERE id = ?1').bind(account),
