@@ -8,6 +8,7 @@ import type { PlayerConfig } from '@treblewise/core';
 import { ref, shallowRef, watch } from 'vue';
 
 import { useStrings } from '../../i18n/index.js';
+import { useOnlineStore } from '../../store/stores.js';
 import ChoiceCard from '../ui/ChoiceCard.vue';
 import Icon, { type IconName } from '../ui/Icon.vue';
 import BullOff from './BullOff.vue';
@@ -18,7 +19,7 @@ type Way = 'choose' | 'bull' | 'wheel';
 
 const props = defineProps<{
   players: PlayerConfig[];
-  /** The two are at different boards: no throwing for the bull at one. */
+  /** The two are at different boards: each throws for the bull at their own. */
   online?: boolean;
 }>();
 /** The players in throwing order once decided; null until then. */
@@ -40,7 +41,8 @@ watch(chosen, (now) => {
   if (way.value === 'choose') order.value = now;
 });
 
-const WAYS: Way[] = props.online ? ['choose', 'wheel'] : ['choose', 'bull', 'wheel'];
+// Online the bull-off is the host's to open.
+const WAYS: Way[] = props.online && useOnlineStore().room?.seat !== 'host' ? ['choose', 'wheel'] : ['choose', 'bull', 'wheel'];
 const ICONS: Record<Way, IconName> = { choose: 'order', bull: 'bull', wheel: 'wheel' };
 </script>
 
@@ -68,7 +70,7 @@ const ICONS: Record<Way, IconName> = { choose: 'order', bull: 'bull', wheel: 'wh
         </button>
       </div>
       <OrderList v-if="way === 'choose'" v-model="chosen" />
-      <BullOff v-else-if="way === 'bull'" v-model:order="order" :players="players" />
+      <BullOff v-else-if="way === 'bull'" v-model:order="order" :players="players" :online="online" />
       <SpinWheel v-else v-model:order="order" :players="players" />
     </template>
   </div>

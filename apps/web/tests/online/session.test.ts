@@ -83,7 +83,7 @@ function world() {
       },
       /** A reload: memory gone, storage kept. */
       async reload() {
-        storage = localStorage.getItem('treblewise.online');
+        storage = JSON.stringify(state.room); // the two share this test's localStorage
         const had = links[seat];
         delete links[seat];
         if (had) seats();
@@ -333,5 +333,142 @@ describe('an online match', () => {
     equal(w);
     const alone = reduceGame(config, w.ann.state.match!.events);
     expect(reduceGame(w.ann.state.match!.config, w.ann.state.match!.events).legs).toEqual(alone.legs);
+  });
+});
+
+describe('an online bull-off', () => {
+  beforeEach(() => localStorage.clear());
+
+  async function thrownFor() {
+    const w = world();
+    await w.ann.it.host(w.ann.me);
+    w.bob.it.join('K7M4QX', w.bob.me);
+    await w.settle();
+    w.ann.it.openBull();
+    await w.settle();
+    return w;
+  }
+  type World = Awaited<ReturnType<typeof thrownFor>>;
+  const seats = ({ state }: World['ann']) => state.bull?.rounds.map((round) => round.map(({ id }) => id));
+  const same = ({ ann, bob }: World) => expect(ann.state.bull).toEqual(bob.state.bull);
+  const near = { x: 0, y: 20 };
+  const far = { x: 30, y: 0 };
+
+  it('takes one dart from each, thrown at once, and both have the same result', async () => {
+    const w = await thrownFor();
+    w.bob.it.bullDart(near);
+    w.ann.it.bullDart(far);
+    w.ann.it.bullDart(near); // a second tap before the first came back
+    await w.settle();
+    expect(seats(w.ann)).toEqual([['guest', 'host']]);
+    expect(w.ann.state.bull!.rounds[0]![1]!.pos).toEqual(far);
+    same(w);
+    w.ann.it.bullDart(null); // too late: Bob has seen it
+    await w.settle();
+    expect(seats(w.ann)).toEqual([['guest', 'host']]);
+    w.ann.it.start(x01('friend'));
+    await w.settle();
+    expect(w.ann.left().next).toBe('online:bob');
+    expect(w.bob.left().next).toBe('bob');
+    expect([w.ann.state.bull, w.bob.state.bull]).toEqual([null, null]);
+  });
+
+  it('throws a tie again, without the second tap of the tied round', async () => {
+    const w = await thrownFor();
+    w.bob.it.bullDart({ x: 1, y: 1 });
+    w.ann.it.bullDart({ x: 0, y: 0 });
+    w.ann.it.bullDart({ x: 0, y: 0 });
+    await w.settle();
+    expect(seats(w.ann)).toEqual([['guest', 'host'], []]);
+    same(w);
+  });
+
+  it('lets a player take back their own dart before the friend throws', async () => {
+    const w = await thrownFor();
+    w.ann.it.bullDart(far);
+    await w.settle();
+    w.bob.it.bullDart(null);
+    await w.settle();
+    expect(seats(w.bob)).toEqual([['host']]);
+    w.ann.it.bullDart(null);
+    await w.settle();
+    expect(seats(w.bob)).toEqual([[]]);
+  });
+
+  it('starts over after a drop, and an old dart does not count', async () => {
+    const w = await thrownFor();
+    const { id } = w.ann.state.bull!;
+    w.ann.it.bullDart(near);
+    await w.settle();
+    for (const player of [w.bob, w.ann]) {
+      player.cut()();
+      await w.settle();
+      expect(seats(w.bob)).toEqual([[]]);
+      expect(w.bob.state.bull!.id).not.toBe(id);
+      same(w);
+    }
+    w.queue.push({ from: 'host', message: { type: 'bullDart', id, round: 1, pos: near } });
+    await w.settle();
+    expect(seats(w.bob)).toEqual([[]]);
+  });
+
+  it('starts over when the guest reloads, and is off when the host does', async () => {
+    const w = await thrownFor();
+    w.bob.it.bullDart(near);
+    await w.settle();
+    await w.bob.reload();
+    await w.settle();
+    expect(seats(w.bob)).toEqual([[]]);
+    same(w);
+    await w.ann.reload();
+    await w.settle();
+    expect([w.ann.state.bull, w.bob.state.bull]).toEqual([null, null]);
+    w.ann.it.start(x01());
+    await w.settle();
+    expect(w.bob.state.match).not.toBeNull();
+  });
+
+  it('keeps a result the host has, when the guest drops', async () => {
+    const w = await thrownFor();
+    w.bob.it.bullDart(near);
+    w.ann.it.bullDart(far);
+    await w.settle();
+    w.bob.cut()();
+    await w.settle();
+    expect(seats(w.ann)).toEqual([['guest', 'host']]);
+    w.ann.it.openBull();
+    await w.settle();
+    expect(seats(w.bob)).toEqual([[]]);
+  });
+
+  it('is called off by the host, or by either leaving', async () => {
+    const w = await thrownFor();
+    w.ann.it.closeBull();
+    await w.settle();
+    expect(w.bob.state.bull).toBeNull();
+    w.ann.it.openBull();
+    await w.settle();
+    w.bob.it.leave();
+    await w.flush();
+    expect(w.ann.state).toMatchObject({ bull: null, refused: 'ended' });
+  });
+
+  it('refuses what the app would never send, and a bull-off during a match', async () => {
+    const w = await thrownFor();
+    const { id } = w.ann.state.bull!;
+    const from = (seat: Seat, message: unknown) => w.queue.push({ from: seat, message: message as Passed });
+    for (const pos of [undefined, 'x', {}, { x: '1', y: 0 }, { x: null, y: 0 }, { x: 1e9, y: 0 }]) from('guest', { type: 'bullDart', id, round: 1, pos });
+    from('guest', { type: 'bullDart', id, round: 2, pos: near });
+    from('guest', { type: 'bull', id: 'the-guests-own' });
+    from('host', { type: 'bull', id: 7 });
+    await w.settle();
+    expect(w.bob.state.bull).toEqual({ id, rounds: [[]] });
+    same(w);
+    w.ann.it.start(x01());
+    await w.settle();
+    w.ann.it.openBull();
+    from('host', { type: 'bull', id: 'late' });
+    await w.settle();
+    expect([w.ann.state.bull, w.bob.state.bull]).toEqual([null, null]);
   });
 });

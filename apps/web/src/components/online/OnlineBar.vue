@@ -21,6 +21,12 @@ const t = useStrings();
 const router = useRouter();
 const online = useOnlineStore();
 
+// Still at the last match or in the setup when the host throws for the bull: the guest is brought to it.
+watch(
+  () => online.bull,
+  (bull) => bull && online.room?.seat === 'guest' && void router.push(PATHS.online),
+);
+
 const name = computed(() => online.friend?.name ?? '');
 const longWait = ref(false);
 watch(

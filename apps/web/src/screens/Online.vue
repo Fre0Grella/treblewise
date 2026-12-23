@@ -1,7 +1,8 @@
 <!--
   Playing online with one friend (docs/design/remote-matches.md): open a room
   and send its link, or come in with one. The host lets the friend in and
-  picks the game; then both go to the match, and back here from its menu.
+  picks the game; then both go to the match, and back here from its menu. A
+  bull-off for who starts is in the host's setup, and here for the guest.
 -->
 <script setup lang="ts">
 import { readRoomCode, showRoomCode } from '@treblewise/core';
@@ -9,9 +10,11 @@ import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import OnlineVideo from '../components/online/OnlineVideo.vue';
+import BullOff from '../components/order/BullOff.vue';
 import ScreenShell from '../components/ui/ScreenShell.vue';
 import { gameName } from '../game/modeView.js';
 import { fill, useStrings } from '../i18n/index.js';
+import { friendId } from '../online/copy.js';
 import { PATHS } from '../router/paths.js';
 import { useLobbyStore, useMatchesStore, useOnlineStore, usePlayersStore, useVideoStore } from '../store/stores.js';
 
@@ -40,6 +43,11 @@ const confirmLeave = ref(false);
 const code = computed(() => (online.room ? showRoomCode(online.room.code) : ''));
 const link = computed(() => `${location.origin}${router.resolve(PATHS.online).href}#${code.value}`);
 const inside = computed(() => online.room?.seat != null && online.friend !== null);
+/** The two in a bull-off the host has opened. */
+const bullPlayers = computed(() => {
+  const { room, friend, bull, ready } = online;
+  return bull && ready && room?.seat === 'guest' && friend ? [room.me, { id: friendId(friend.name), name: friend.name, temporary: true }] : null;
+});
 const unfinished = computed(() => online.match !== null && !online.match.finished);
 
 /** Who I am here: a player of this device, made now if there is none by that name. */
@@ -157,6 +165,7 @@ onUnmounted(() => online.room || video.end());
         <button v-else-if="online.room.seat === 'host'" type="button" class="btn-primary btn-lg" :disabled="!online.ready" @click="router.push(PATHS.setup)">
           {{ t.online.chooseGame }}
         </button>
+        <p v-else-if="bullPlayers">{{ t.setup.order.bull.body }}</p>
         <p v-else>{{ fill(t.online.hostChooses, { name: online.friend!.name }) }}</p>
         <p v-if="!lobby.pairing" class="hint">
           {{ t.online.phoneHint }} <RouterLink :to="PATHS.pairLaptop">{{ t.online.pairPhone }}</RouterLink>
@@ -192,6 +201,8 @@ onUnmounted(() => online.room || video.end());
         <button v-else type="button" class="btn-quiet btn-sm" @click="unfinished ? (confirmLeave = true) : leave()">{{ inside ? t.online.leave : t.online.cancel }}</button>
       </template>
     </section>
+
+    <BullOff v-if="bullPlayers" :order="null" :players="bullPlayers" online />
 
     <section v-if="!oldAddress && (online.room || !onPhone) && online.refused !== 'elsewhere'" class="panel">
       <h2>{{ t.online.video.title }}</h2>

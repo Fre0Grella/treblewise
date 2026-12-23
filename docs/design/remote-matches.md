@@ -97,6 +97,23 @@ sequenceDiagram
   online, and each person can switch that off.
 - One online match at a time.
 
+### Who starts
+
+The host chooses the order, spins the wheel or opens a **bull-off**, which the
+guest is brought to.
+
+- Both throw at the same time, each at their own board, by camera or by hand.
+- The friend's dart stays hidden until yours is in: until then the screen says
+  only that they have thrown. This is not anti-cheat.
+- The closest starts, and a tie is thrown again, by the rules of a local game.
+- Your dart can be taken back until both are in. After that the host can have it
+  thrown again.
+- The room passes on where the dart landed. Each computer works out the bed and
+  the winner itself.
+- Each bull-off has an id and counts its rounds, so an old dart never counts.
+- After a drop or a reload it is thrown again from the start, unless the host
+  already has the result. If the host reloads it is off, and they choose again.
+
 ### Scoring
 
 | Case | What happens |
@@ -136,11 +153,8 @@ The messages are typed in `packages/core/src/online.ts`:
 | `admit` | The host | Lets in whoever is asking, or not |
 | `over`, `leave` | Either | The match is over; done with the room, for both |
 | `seat`, `seats`, `refused` | The room | You are in; who is here; why not |
-| `pass` → `passed` | Either, to both | `events`, `undo`, `askCorrection`, `have`, `match`, `signal` (starts the video). Never stored |
+| `pass` → `passed` | Either, to both | `bull` (the host's: a bull-off opens, or is called off), `bullDart`, `events`, `undo`, `askCorrection`, `have`, `match`, `signal` (starts the video). Never stored |
 | `relay` | Either, answered to both | The direct path failed: access for an hour, or none |
-
-The bull-off on both boards is not built: online, who
-starts is chosen or left to the wheel.
 
 - **The room sets the order.** A computer applies its own dart when the room
   sends it back, so both apply the same changes in the same order.
@@ -242,6 +256,8 @@ To check with someone qualified before launch; this is not legal advice.
 - Two copies of the match: someone else's dart or undo refused, a dart and a
   correction sent at the same moment, a drop before and after a dart is passed
   on, both reloading at once. Both copies end the same.
+- The bull-off: a tie, both darts at once, a drop and a reload in the middle, a
+  bad or old message, the same order on both sides.
 - Every game mode played through the room gives the same result as offline.
 - Guards: past the relay cap no access is given and the match goes on; past the
   room cap no room opens.

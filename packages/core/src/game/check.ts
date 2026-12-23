@@ -3,7 +3,7 @@
  * file, the other player's computer, the server. What passes can be folded.
  */
 
-import { BULL, hit, MISS, OUTER_BULL, type Hit } from '../board/geometry.js';
+import { BULL, hit, MISS, OUTER_BULL, type Hit, type Point } from '../board/geometry.js';
 import { GAME_MODES, reduceGame, type GameConfig, type GameMode } from './modes.js';
 import type { MatchEvent, PlayerConfig } from './x01.js';
 
@@ -22,7 +22,7 @@ const oneOf = (...options: string[]): Check => (value) => options.includes(value
 const optional = (check: Check): Check => (value) => value === undefined || check(value);
 
 const isId = isText(100);
-const isPoint = (value: unknown) => isObject(value) && isNumber(value.x) && isNumber(value.y);
+export const isPoint = (value: unknown): value is Point => isObject(value) && isNumber(value.x) && isNumber(value.y);
 
 export function isHit(value: unknown): value is Hit {
   if (!isObject(value)) return false;

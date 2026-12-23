@@ -4,6 +4,7 @@
  * inside a `pass` it hands on unread.
  */
 
+import type { Point } from './board/geometry.js';
 import type { GameConfig } from './game/modes.js';
 import type { MatchEvent } from './game/x01.js';
 
@@ -83,6 +84,10 @@ export type Passed =
   | { type: 'undo'; eventId: string }
   /** "Is this dart right?" Its owner decides. */
   | { type: 'askCorrection'; dartId: string }
+  /** The host opens a bull-off, new each time it is thrown from the start; null when it is called off. */
+  | { type: 'bull'; id: string | null }
+  /** My dart at the bull in that round, counted from 1; null takes it back. */
+  | { type: 'bullDart'; id: string; round: number; pos: Point | null }
   /** Starts and follows the video (apps/web/src/online/video.ts). */
   | { type: 'signal'; signal: unknown }
   /** My copy counts `n` changes. */

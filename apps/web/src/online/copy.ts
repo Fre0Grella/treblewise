@@ -7,12 +7,20 @@
  * setting could pass on one computer and fail on the other.
  */
 
-import { isGameConfig, isMatchEvent, isPlayable, reduceGame, type GameConfig, type GameSnapshot, type MatchEvent, type Passed, type PlayerConfig, type Seat } from '@treblewise/core';
+import { isGameConfig, isMatchEvent, isPlayable, isPoint, reduceGame, scoreAt, type GameConfig, type GameSnapshot, type MatchEvent, type Passed, type PlayerConfig, type Seat } from '@treblewise/core';
 
+import { bullOff, type BullThrow } from '../game/throwOrder.js';
 import type { OnlineTag, StoredMatch } from '../storage/types.js';
 
 export type OnlineMatch = StoredMatch & { online: OnlineTag };
 export type MatchMessage = Extract<Passed, { type: 'match' }>;
+
+/** A bull-off, each player at their own board. */
+export interface OnlineBull {
+  id: string;
+  /** Each round's darts, by seat; the last round is the one being thrown. */
+  rounds: BullThrow[][];
+}
 
 export const isOnline = (match: StoredMatch | null | undefined): match is OnlineMatch => match?.online !== undefined;
 /** The friend's player id here. Named, so one friend's usual average is told from another's. */
@@ -66,6 +74,24 @@ export function mayUndo(match: OnlineMatch, from: Seat): boolean {
 
 export function withUndo(match: OnlineMatch, from: Seat, eventId: unknown): OnlineMatch | null {
   return match.events.at(-1)?.id === eventId && mayUndo(match, from) ? changed(match, match.events.slice(0, -1)) : null;
+}
+
+/** Both have thrown in the last round, and it was no tie: a tie starts another. */
+export const bullDecided = ({ rounds }: OnlineBull) => rounds.at(-1)!.length === 2;
+
+/** The bull-off with that player's dart in, or taken back; null when it is not for the round being thrown. */
+export function withBullDart(bull: OnlineBull, from: Seat, { id, round, pos }: Extract<Passed, { type: 'bullDart' }>): OnlineBull | null {
+  if (id !== bull.id || round !== bull.rounds.length || bullDecided(bull)) return null;
+  const now = bull.rounds.at(-1)!;
+  const others = now.filter((thrown) => thrown.id !== from);
+  const taken = others.length < now.length;
+  const before = bull.rounds.slice(0, -1);
+  if (pos === null) return taken ? { id, rounds: [...before, others] } : null;
+  // Two metres off is no dart at a board.
+  if (taken || !isPoint(pos) || Math.hypot(pos.x, pos.y) > 2000) return null;
+  const rounds = [...before, [...others, { id: from, hit: scoreAt(pos), pos: { x: pos.x, y: pos.y } }]];
+  const tie = others.length === 1 && bullOff(rounds).kind === 'tie';
+  return { id, rounds: tie ? [...rounds, []] : rounds };
 }
 
 /** The config with the players' ids changed, in the line-up and wherever else they are named: the teams, a game's setup. */

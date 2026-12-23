@@ -9,11 +9,11 @@
  * whoever has fewer is sent the match.
  */
 
-import { readRoomCode, type FromRoom, type GameConfig, type MatchEvent, type Passed, type PlayerConfig, type Refusal, type Seat } from '@treblewise/core';
+import { readRoomCode, type FromRoom, type GameConfig, type MatchEvent, type Passed, type PlayerConfig, type Point, type Refusal, type Seat } from '@treblewise/core';
 
 import type { StoredMatch } from '../storage/types.js';
 import type { Slice } from '../store/slice.js';
-import { fromMessage, mayUndo, toMessage, withEvent, withUndo, type OnlineMatch } from './copy.js';
+import { bullDecided, fromMessage, mayUndo, toMessage, withBullDart, withEvent, withUndo, type OnlineBull, type OnlineMatch } from './copy.js';
 import type { RoomLink, RoomLinkEvents } from './socket.js';
 
 export interface OnlineRoom {
@@ -43,6 +43,8 @@ export interface OnlineState {
   /** The friend's dart I asked them to check, until the match moves on. */
   sent: string | null;
   match: OnlineMatch | null;
+  /** The bull-off for the next match, while it is on. */
+  bull: OnlineBull | null;
 }
 
 export const OFF: OnlineState = {
@@ -55,6 +57,7 @@ export const OFF: OnlineState = {
   asked: null,
   sent: null,
   match: null,
+  bull: null,
 };
 
 export interface OnlineDeps {
@@ -116,7 +119,7 @@ export function createOnline(state: Slice<OnlineState>, deps: OnlineDeps) {
 
   function apply(match: OnlineMatch) {
     const { match: was, room } = state.get();
-    state.set({ match, sent: null });
+    state.set({ match, sent: null, bull: null });
     if (room && room.matchId !== match.id) setRoom({ ...room, matchId: match.id });
     if ((was?.finished ?? false) !== match.finished) link?.send({ type: 'over', over: match.finished });
     void deps.save(match);
@@ -130,6 +133,18 @@ export function createOnline(state: Slice<OnlineState>, deps: OnlineDeps) {
     const again = pending;
     pending = [];
     again.forEach(add);
+    // Darts may be lost, and the friend may have reloaded: thrown again, unless it was decided.
+    const { bull } = state.get();
+    if (bull && !bullDecided(bull)) openBull();
+  }
+
+  /** The host's: opens a bull-off, or throws the one that is on from the start. */
+  function openBull() {
+    const { room, match } = state.get();
+    if (room?.seat !== 'host' || (match && !match.finished)) return;
+    const id = crypto.randomUUID();
+    state.set({ bull: { id, rounds: [[]] } });
+    pass({ type: 'bull', id });
   }
 
   /** Sends an event, if with what is already on its way it is mine to add. */
@@ -192,6 +207,20 @@ export function createOnline(state: Slice<OnlineState>, deps: OnlineDeps) {
         if (changed) apply(changed);
         return;
       }
+      case 'bull': {
+        // The host has its own already.
+        if (mine || from !== 'host' || !on || (match && !match.finished)) return;
+        const { id } = message;
+        if (id === null) state.set({ bull: null });
+        else if (typeof id === 'string' && id.length <= 64) state.set({ bull: { id, rounds: [[]] } });
+        return;
+      }
+      case 'bullDart': {
+        const { bull } = state.get();
+        const changed = on && bull && withBullDart(bull, from, message);
+        if (changed) state.set({ bull: changed });
+        return;
+      }
       case 'signal':
         if (!mine) deps.video.hear(message.signal);
         return;
@@ -233,7 +262,8 @@ export function createOnline(state: Slice<OnlineState>, deps: OnlineDeps) {
       case 'seats': {
         const friend = room.seat ? message[room.seat === 'host' ? 'guest' : 'host'] : message.host;
         round = message.sync ? { sync: message.sync } : null;
-        state.set({ friend, asking: message.asking, ready: false });
+        // The host opens its bull-off again once both are here; a host that reloaded has none.
+        state.set({ friend, asking: message.asking, ready: false, ...(room.seat === 'host' ? {} : { bull: null }) });
         if (!message.sync || !room.seat) return;
         pass({ type: 'have', sync: message.sync, n: match?.online.n ?? 0 });
         deps.video.meet(room.seat);
@@ -338,6 +368,17 @@ export function createOnline(state: Slice<OnlineState>, deps: OnlineDeps) {
     undo() {
       const { match, room, ready: on } = state.get();
       if (on && match && room?.seat && !pending.length && mayUndo(match, room.seat)) pass({ type: 'undo', eventId: match.events.at(-1)!.id });
+    },
+    openBull,
+    closeBull() {
+      if (!state.get().bull) return;
+      state.set({ bull: null });
+      pass({ type: 'bull', id: null });
+    },
+    /** My dart at the bull, or null to take it back. */
+    bullDart(pos: Point | null) {
+      const { bull, ready: on } = state.get();
+      if (bull && on) pass({ type: 'bullDart', id: bull.id, round: bull.rounds.length, pos });
     },
     askCorrection(dartId: string) {
       state.set({ sent: dartId });

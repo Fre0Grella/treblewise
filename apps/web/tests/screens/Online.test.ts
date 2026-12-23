@@ -24,6 +24,13 @@ function playing(ids: string[]) {
 }
 const disabled = (name: string | RegExp) => (screen.getByRole('button', { name }) as HTMLButtonElement).disabled;
 
+const BULL_OFF = { id: 'b', rounds: [[]] };
+const thrown = (id: 'host' | 'guest', y: number) => ({ id, hit: hit(20, 'single'), pos: { x: 0, y } });
+async function bullRounds(...rounds: ReturnType<typeof thrown>[][]) {
+  useOnlineStore().bull = { id: 'b', rounds };
+  await nextTick();
+}
+
 describe('playing online', () => {
   it('takes the code from an invite, and says when it is none', async () => {
     const { container } = await renderAt('/online#K7M-4QX');
@@ -94,5 +101,60 @@ describe('playing online', () => {
     expect(hide).not.toHaveBeenCalled();
     await router.push('/lobby');
     expect(hide).toHaveBeenCalled();
+  });
+
+  it('has the host throw for the bull, and start the match with the closest first', async () => {
+    const { container } = await renderAt('/setup', () => {
+      playing([]);
+      useOnlineStore().match = null;
+    });
+    const online = useOnlineStore();
+    const start = vi.spyOn(online, 'start').mockImplementation(() => undefined);
+    await fireEvent.click(screen.getByRole('button', { name: 'Start match' }));
+    await fireEvent.click(screen.getByRole('button', { name: /throw for it/i }));
+    expect(online.bull).not.toBeNull();
+    expect(screen.getByText(/^ann, throw at the bull/i)).toBeDefined();
+
+    // Bob's dart is not shown before Ann's.
+    await bullRounds([thrown('guest', 20)]);
+    expect(screen.getByText('Has thrown')).toBeDefined();
+    expect(container.textContent).not.toContain(' mm');
+    expect(disabled('Start match')).toBe(true);
+
+    await bullRounds([thrown('guest', 20), thrown('host', 30)]);
+    expect(screen.getByText(/bob is closest/i)).toBeDefined();
+    expect(container.textContent).toContain(' mm');
+    await fireEvent.click(screen.getByRole('button', { name: 'Start match' }));
+    expect(start.mock.calls[0]![0].players.map(({ id }) => id)).toEqual(['online:bob', 'ann']);
+  });
+
+  it('calls the bull-off off when the host decides another way', async () => {
+    await renderAt('/setup', () => {
+      playing([]);
+      useOnlineStore().match = null;
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Start match' }));
+    await fireEvent.click(screen.getByRole('button', { name: /throw for it/i }));
+    await fireEvent.click(screen.getByRole('button', { name: /another way/i }));
+    expect(useOnlineStore().bull).toBeNull();
+  });
+
+  it('brings the guest from the last match to the bull-off, and waits for the host', async () => {
+    const { router } = await renderAt('/game', () => {
+      playing(['a']);
+      const online = useOnlineStore();
+      online.$patch({ room: { ...online.room!, seat: 'guest' }, match: { ...online.match!, finished: true } } as never);
+    });
+    useOnlineStore().bull = BULL_OFF;
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/online'));
+    await vi.waitFor(() => expect(screen.getByText(/^ann, throw at the bull/i)).toBeDefined());
+    await bullRounds([thrown('guest', 20)]);
+    expect(screen.getByText(/waiting for bob’s dart/i)).toBeDefined();
+    await bullRounds([thrown('guest', 20), thrown('host', 30)]);
+    expect(screen.getByText(/ann is closest/i)).toBeDefined();
+    expect(screen.getByText(/waiting for bob to start/i)).toBeDefined();
+    useOnlineStore().$patch({ ready: false, bull: null } as never);
+    await nextTick();
+    expect(screen.queryByText(/ann is closest/i)).toBeNull();
   });
 });
